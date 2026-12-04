@@ -4,7 +4,7 @@ Goal: a fully simulated, highly visual playground where students learn git, GitH
 
 ## Status
 
-M1 (scaffold) is done. Next: M2 (git engine).
+M1 (scaffold) and M2 (git engine + shell basics + Chapter 1 mission definitions) are done. Next: M3 (workspace UI).
 
 ## Product decisions
 
@@ -289,6 +289,7 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 - Line diff (Myers) + 3-way merge with conflict markers.
 - Commands: config, init, status, add, rm --cached, diff (--staged), commit (-m, -am, --amend, --no-edit), log (all listed flags, -S, --grep, --graph), show, branch (-d/-D), switch (-c, --detach), checkout (hash/branch, compat), merge (ff / merge commit / conflicts / --abort), restore (--staged), reset (--soft/--mixed/--hard, HEAD~n, hash), revert, stash (push/pop/list), reflog, tag, rebase, cherry-pick.
 - Vitest per command + the Ch. 1 mission reference solutions.
+- Done beyond the original scope: shell built-ins (`cd`, `ls`, `cat`, `mkdir`, `touch`, `rm`, `mv`, `echo` with `>`/`>>`, `&&`/`||`/`;`), a read-only virtual `.git` folder, and the engine side of Ch. 1 missions (`src/sim/missions/`: start states, goals, reference solutions). M3 adds their story text and hints.
 
 ### M3: Workspace UI
 - Terminal (history, tab-completion of commands/branches/files, clickable suggestions), button panel that types commands, commit graph (lanes, animated transitions), three-trees view, file explorer + CodeMirror editor + conflict resolver, machine switcher.
@@ -300,7 +301,7 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 - Bot framework (event-driven scripts) + Ch. 2 missions with tests.
 
 ### M5: Tools (`src/sim/tools/`)
-- Shell basics, python/pip/conda simulators, ruff (lint + format), pytest (discovery, behaviour checks, markers, coverage) as described in "Tool simulation"; pre-commit hook.
+- python/pip/conda simulators, ruff (lint + format), pytest (discovery, behaviour checks, markers, coverage) as described in "Tool simulation"; pre-commit hook.
 - Ch. 3 missions with tests.
 
 ### M6: GitHub Actions

@@ -8,10 +8,11 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "immer": "^11.2.14",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
