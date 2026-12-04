@@ -2,7 +2,7 @@
 // one-machine mini-world, so the real world's clock and files stay untouched. `run:` lines go through the same `exec`
 // the terminal uses, which means pytest, ruff and pip evaluate the project's actual files.
 import { produce } from 'immer'
-import type { Hash, JobRun, OutputLine, RunConclusion, RunEvent, StepRun, Tree, WorkflowProblem, World } from '../types'
+import type { Hash, JobRun, OutputLine, Registry, RunConclusion, RunEvent, StepRun, Tree, WorkflowProblem, World } from '../types'
 import { createMachine, createWorld, exec } from '../world'
 import { hashText } from '../util/hash'
 import { span } from './duration'
@@ -25,6 +25,8 @@ export interface RunRequest {
   tree: Tree
   /** Secret values by name (empty for pull requests from forks). */
   secrets: Record<string, string>
+  /** The registry (Docker Hub) as it is when the run starts: jobs log in to it and push to it. */
+  registry: Registry
 }
 
 export interface RunOutcome {
@@ -33,6 +35,8 @@ export interface RunOutcome {
   seconds: number
   problems: WorkflowProblem[]
   jobs: JobRun[]
+  /** The registry after the run: pushes (and token `lastUsed`) made by its jobs. The caller stores it in the world. */
+  registry: Registry
 }
 
 const RUNNER = 'runner'
@@ -46,6 +50,8 @@ interface RunContext {
   github: Record<string, string>
   workflowEnv: Record<string, string>
   mask: (text: string) => string
+  /** Registry state handed from job to job: each job starts from what the earlier ones left. */
+  registry: Registry
 }
 
 function githubContext(req: RunRequest): Record<string, string> {
@@ -158,7 +164,9 @@ class JobExecution {
     const repoName = rc.req.repo.split('/')[1]
     const host = `fv-az${1000 + (parseInt(hashText(`${rc.req.commit} ${job.id}`).slice(0, 6), 16) % 9000)}`
     this.workspace = `/home/runner/work/${repoName}/${repoName}`
-    this.world = createWorld([createMachine({ id: RUNNER, label: 'GitHub runner', user: 'runner', host, cwd: `work/${repoName}/${repoName}` })])
+    this.world = produce(createWorld([createMachine({ id: RUNNER, label: 'GitHub runner', user: 'runner', host, cwd: `work/${repoName}/${repoName}` })]), (w) => {
+      w.registry = rc.registry
+    })
     this.env = expandEnv(job.env, rc.workflowEnv, rc)
   }
 
@@ -274,24 +282,29 @@ class JobExecution {
       this.record('Complete job', { conclusion: 'success', seconds: 0, log: out('Cleaning up orphan processes') })
       return this.finish('failure')
     }
-    const checkouts: StepDef[] = []
+    const withPost: StepDef[] = []
     for (const step of job.steps) {
       const r = this.runStep(step)
       this.world = r.world
       if (r.exportEnv) this.env = { ...this.env, ...r.exportEnv }
       this.record(stepTitle(step), r)
       if (r.conclusion === 'failure') this.failed = true
-      if (r.conclusion !== 'skipped' && step.uses?.startsWith('actions/checkout@')) checkouts.push(step)
+      if (r.conclusion !== 'skipped' && step.uses) withPost.push(step)
     }
     // Cleanup of actions that have a "Post …" step, in reverse order, even after a failure.
-    for (const step of checkouts.reverse()) {
+    for (const step of withPost.reverse()) {
       const resolved = resolveAction(step.uses ?? '')
       if ('error' in resolved || !resolved.def.post) continue
       const r: ActionOutcome = resolved.def.post({ world: this.world, machineId: RUNNER, inputs: {}, facts: rc.facts, workspace: this.workspace })
+      this.world = r.world
       this.record(`Post ${stepTitle(step)}`, { conclusion: 'success', seconds: r.seconds, log: r.log })
     }
     this.record('Complete job', { conclusion: 'success', seconds: 0, log: out(`Cleaning up orphan processes`) })
     return this.finish(this.failed ? 'failure' : 'success')
+  }
+
+  get registry(): Registry {
+    return this.world.registry
   }
 
   private finish(conclusion: JobRun['conclusion']): JobRun {
@@ -311,7 +324,7 @@ class JobExecution {
 const skippedJob = (job: JobDef): JobRun => ({ id: job.id, name: job.name, needs: job.needs, runsOn: job.runsOn, conclusion: 'skipped', seconds: 0, steps: [] })
 
 /** Runs the jobs in `needs` order. Jobs without a dependency between them run in parallel: the run lasts as long as its longest chain. */
-function runJobs(jobs: JobDef[], rc: RunContext): { jobs: JobRun[]; seconds: number } {
+function runJobs(jobs: JobDef[], rc: RunContext): { jobs: JobRun[]; seconds: number; registry: Registry } {
   const done = new Map<string, JobRun>()
   const end = new Map<string, number>()
   while (done.size < jobs.length) {
@@ -328,26 +341,31 @@ function runJobs(jobs: JobDef[], rc: RunContext): { jobs: JobRun[]; seconds: num
         if (!(e instanceof ExprError)) throw e
         run = false
       }
-      const result = run ? new JobExecution(job, rc).execute() : skippedJob(job)
+      let result: JobRun
+      if (run) {
+        const execution = new JobExecution(job, rc)
+        result = execution.execute()
+        rc.registry = execution.registry
+      } else result = skippedJob(job)
       done.set(job.id, result)
       end.set(job.id, start + result.seconds)
     }
   }
-  return { jobs: jobs.map((j) => done.get(j.id)!), seconds: Math.max(0, ...end.values()) }
+  return { jobs: jobs.map((j) => done.get(j.id)!), seconds: Math.max(0, ...end.values()), registry: rc.registry }
 }
 
 export function executeWorkflow(req: RunRequest): RunOutcome {
   const parsed = parseWorkflow(req.source)
   const name = parsed.workflow?.name ?? req.path
-  if (!parsed.valid || !parsed.workflow) return { name, conclusion: 'startup_failure', seconds: 0, problems: parsed.problems, jobs: [] }
+  if (!parsed.valid || !parsed.workflow) return { name, conclusion: 'startup_failure', seconds: 0, problems: parsed.problems, jobs: [], registry: req.registry }
 
   const secretValues = Object.values(req.secrets).filter(Boolean)
   const mask = (text: string) => secretValues.reduce((t, v) => t.split(v).join('***'), text)
   const facts: RunFacts = { repo: req.repo, commit: req.commit, branch: req.branch, actor: req.actor, tree: req.tree }
-  const base: RunContext = { req, facts, github: githubContext(req), workflowEnv: {}, mask }
+  const base: RunContext = { req, facts, github: githubContext(req), workflowEnv: {}, mask, registry: req.registry }
   const rc: RunContext = { ...base, workflowEnv: expandEnv(parsed.workflow.env, {}, base) }
 
-  const { jobs, seconds } = runJobs(parsed.workflow.jobs, rc)
+  const { jobs, seconds, registry } = runJobs(parsed.workflow.jobs, rc)
   const conclusion: RunConclusion = jobs.some((j) => j.conclusion === 'failure') ? 'failure' : jobs.every((j) => j.conclusion === 'skipped') ? 'skipped' : 'success'
-  return { name, conclusion, seconds, problems: parsed.problems, jobs }
+  return { name, conclusion, seconds, problems: parsed.problems, jobs, registry }
 }

@@ -266,8 +266,8 @@ jobs:
     const s = pushed(yml)
     const run = lastRun(s)
     expect(run.problems).toHaveLength(1)
-    expect(run.conclusion).toBe('failure') // docker login is not simulated yet
-    expect(logOf(run, 'login', 'Log in')).toContain('not simulated yet: Docker arrives in the Docker chapter')
+    expect(run.conclusion).toBe('failure') // the login fails: hunter2 is not a registry password
+    expect(logOf(run, 'login', 'Log in')).toContain('incorrect username or password')
   })
 
   it('fails "Set up job" for an unknown action', () => {

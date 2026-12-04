@@ -44,6 +44,8 @@ export type Step =
   | { github: GhAction | ((s: MissionState) => GhAction); actor?: string }
   /** A registry (Docker Hub look-alike) web action. */
   | { hub: HubAction | ((s: MissionState) => HubAction); actor?: string }
+  /** A command line that depends on the state, e.g. logging in with the access token just created. */
+  | { command: (s: MissionState) => string }
   /** Switch the active machine (terminal tab) for the following commands. */
   | { machine: string }
 

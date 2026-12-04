@@ -68,3 +68,24 @@ ${SETUP_STEPS}      - name: Run linter and formatter checks
 ${SETUP_STEPS}      - name: Run tests with pytest
         run: pytest -v
 `
+
+/** Chapter 6: the full pipeline. Lint and tests in parallel gate `build-and-push`, which only runs on pushes. */
+export const CI_PIPELINE = `${CI_PARALLEL}  build-and-push:
+    runs-on: ubuntu-latest
+    needs: [test, lint-and-format]
+    if: github.event_name == 'push'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: \${{ secrets.DOCKERHUB_USERNAME }}
+          password: \${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: \${{ secrets.DOCKERHUB_USERNAME }}/weather-cleaner:latest
+`

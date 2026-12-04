@@ -12,7 +12,7 @@ import { basename, join, normalize } from '../util/path'
 import { baseDigest } from './bases'
 import { DockerfileError, expandVars, parseDockerfile, parseKeyValues, splitWords, type Dockerfile, type Instruction, type Stage } from './dockerfile'
 import { formatSize, parseRef, refString, sha64 } from './format'
-import { applyLayerToMachine, diffMachines, ensureEngine, filesSize, imageId, imageMachine, imageSize, resolveImage, tagImage } from './images'
+import { applyLayerToMachine, diffMachines, ensureEngine, filesSize, imageId, imageMachine, imageSize, packagesFromFiles, resolveImage, tagImage } from './images'
 import { globToRegExp, isIgnored, parseDockerignore } from './ignore'
 import { installedBytes } from './packages'
 import { plain, pullImage } from './registry'
@@ -501,7 +501,10 @@ function produceLayer(inst: Instruction, state: StageState, key: string, copied:
     case 'COPY':
     case 'ADD': {
       const files = copied!.files
-      return { id: `sha256:${key}`, instruction: inst.text, size: filesSize(files), files }
+      // Copying installed packages (`COPY --from=builder /install /usr/local`) brings their full installed size along.
+      const packages = packagesFromFiles(files)
+      const size = filesSize(files) + Object.keys(packages).reduce((sum, n) => sum + installedBytes(n), 0)
+      return { id: `sha256:${key}`, instruction: inst.text, size, files, ...(Object.keys(packages).length ? { packages } : {}) }
     }
     case 'WORKDIR': {
       const dir = expandVars(inst.args, vars)

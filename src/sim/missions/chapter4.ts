@@ -29,7 +29,7 @@ const QUALITY_ADDED: Step[] = [
 export const QUALITY_DONE: Step[] = [...COMMITTED_BASE, ...QUALITY_ADDED]
 
 /** The Chapter 3 project on GitHub as ada/weather-cleaner; local main tracks origin/main. */
-function publishedQuality(extra: Step[] = []): MissionState {
+export function publishedQuality(extra: Step[] = []): MissionState {
   const committed = prepare(connected(), 'you', QUALITY_ADDED).world
   const w = publish(committed, 'you', PROJECT_ROOT, ADA_REPO)
   return prepare(w, 'you', [`git remote add origin ${sshUrl(ADA_REPO)}`, 'git fetch origin', 'git branch -u origin/main', ...extra])

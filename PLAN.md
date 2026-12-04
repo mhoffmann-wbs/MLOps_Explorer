@@ -4,7 +4,7 @@ Goal: a fully simulated, highly visual playground where students learn git, GitH
 
 ## Status
 
-M1–M6 are done: scaffold, git engine, workspace UI, GitHub simulation, the Python tools (interpreter, pytest, ruff, pip/conda/venv, pre-commit) and GitHub Actions, with Chapters 1–4 playable. Next: M7 (Docker).
+M1–M7 are done: scaffold, git engine, workspace UI, GitHub simulation, the Python tools (interpreter, pytest, ruff, pip/conda/venv, pre-commit), GitHub Actions and Docker with a registry, with all six chapters playable. Next: M8 (overview map, content, presenter mode).
 
 ## Product decisions
 
@@ -320,6 +320,7 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 ### M7: Docker
 - Dockerfile parser, build context + `.dockerignore`, layer cache keys, multi-stage, image sizes, containers/volumes/`-it` shell, compose subset, registry + `docker login/push/pull`, `docker/build-push-action` integration in CI.
 - Docker UI. Ch. 5 + Ch. 6 missions with tests.
+- Done. Notes: builds run each instruction on a build machine through the real `exec()` (so `pip install` failures fail the build); layers are file + package diffs, cache keys chain parent + instruction + copied content; containers run on their own `fs` machine with bind mounts synced back to the host; `docker run -it … sh` attaches the terminal (`Machine.attached`). The registry is a Docker Hub look-alike (`World.registry`, website actions in `src/sim/docker/hub.ts`, a `hub` step type next to `github`); CI's `docker/*` actions build on the runner and carry registry changes back into the world. Missions can use `{ command: (s) => string }` steps for commands that depend on state (a fresh token). Not supported (each says so): `--password-stdin` and pipes, `--mount`/`--network`/`--env-file`, `docker network/cp/commit/save`, registries other than Docker Hub, compose beyond up/down/ps/logs/build/start/stop/run.
 
 ### M8: Overview map, content & presenter
 - Landing flow chart with animated packets driven by events, node inspectors, chapter progress.

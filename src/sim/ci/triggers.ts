@@ -1,7 +1,7 @@
 // Decides which workflows run for a push, a pull request update or the "Run workflow" button, runs them, and
 // records the runs in the world (plus an event and a notice per run). Workflow files are read from the commit being
 // built, as on GitHub.
-import type { Draft } from 'immer'
+import { current, type Draft } from 'immer'
 import { mergeBase, subject } from '../git/repo'
 import { graphOf } from '../github/model'
 import type { Hash, Notice, PullRequest, RunEvent, SimEvent, Tree, World, WorkflowRun } from '../types'
@@ -135,7 +135,9 @@ function startRuns(w: Draft<World>, t: Trigger, events: SimEvent[]): WorkflowRun
       pr: t.pr ? { number: t.pr.number, base: t.pr.base } : undefined,
       tree: commit.tree,
       secrets,
+      registry: current(w.registry),
     })
+    w.registry = outcome.registry
     const run: WorkflowRun = {
       id: w.github.runs.length + 1,
       repo: t.repo,

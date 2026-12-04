@@ -12,6 +12,7 @@ import type { Bot, CommandRecord, Goal, Mission, MissionState, Step } from './ty
 export function applyStep(state: MissionState, machine: string, step: Step, bots?: Bot[], student = 'ada'): MissionState {
   let next: MissionState
   let events: SimEvent[] = []
+  if (typeof step === 'object' && 'command' in step) return applyStep(state, machine, step.command(state), bots, student)
   if (typeof step === 'string') {
     const r = exec(state.world, machine, step)
     const record: CommandRecord = { machine, line: step, exitCode: r.exitCode, output: r.output.map((l) => l.text).join('\n') }
@@ -55,7 +56,7 @@ export function prepare(world: World, machine: string, steps: Step[]): MissionSt
     }
     state = applyStep(state, active, step)
     const last = state.history[state.history.length - 1]
-    if (typeof step !== 'object' || 'github' in step || 'hub' in step) {
+    if (typeof step !== 'object' || 'github' in step || 'hub' in step || 'command' in step) {
       if (last.exitCode !== 0) throw new Error(`mission setup step failed: ${typeof step === 'string' ? step : last.line}\n${last.output}`)
     }
   }

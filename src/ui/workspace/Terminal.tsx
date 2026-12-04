@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { describeHubAction } from '../../sim/docker/hub'
 import { describeAction } from '../../sim/github/actions'
 import type { Snapshot } from '../../sim/session'
 import type { Machine } from '../../sim/types'
@@ -141,7 +142,9 @@ export function Terminal({ machine, snapshots, draft, setDraft, onRun, machines,
             <div key={i} className={`term-line ${s.exitCode ? 'tone-err' : 'muted'}`}>
               {s.step && 'github' in s.step
                 ? `🌐 on GitHub: ${describeAction(s.step.actor, s.step.github)}${s.exitCode ? ` (refused: ${s.output[0]?.text})` : ''}`
-                : `✎ saved ${s.step && 'edit' in s.step ? relative(machine.cwd, s.step.edit) : ''} in the editor`}
+                : s.step && 'hub' in s.step
+                  ? `🐳 on the registry: ${describeHubAction(s.step.actor, s.step.hub)}${s.exitCode ? ` (refused: ${s.output[0]?.text})` : ''}`
+                  : `✎ saved ${s.step && 'edit' in s.step ? relative(machine.cwd, s.step.edit) : ''} in the editor`}
             </div>
           ),
         )}

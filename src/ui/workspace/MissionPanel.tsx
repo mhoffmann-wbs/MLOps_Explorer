@@ -20,6 +20,8 @@ interface Props {
   applyEdit: (step: Extract<Step, { edit: string }>) => void
   runGithub: (action: GhAction | ((s: MissionState) => GhAction)) => void
   runHub: (action: HubAction | ((s: MissionState) => HubAction)) => void
+  /** Types a command computed from the current state (e.g. one containing a fresh access token). */
+  typeFor: (command: (s: MissionState) => string) => void
   switchMachine: (id: string) => void
 }
 
@@ -46,7 +48,7 @@ export function RichText({ text, type }: { text: string; type: (c: string) => vo
   )
 }
 
-export function MissionPanel({ mode, setMode, goals, completed, hintsShown, revealHint, reset, type, applyEdit, runGithub, runHub, switchMachine }: Props) {
+export function MissionPanel({ mode, setMode, goals, completed, hintsShown, revealHint, reset, type, applyEdit, runGithub, runHub, typeFor, switchMachine }: Props) {
   const [showSolution, setShowSolution] = useState(false)
   const mission = mode.kind === 'mission' ? MISSIONS.find((m) => m.id === mode.id) : undefined
   const text = mission ? MISSION_TEXT[mission.id] : undefined
@@ -166,6 +168,10 @@ export function MissionPanel({ mode, setMode, goals, completed, hintsShown, reve
                   ) : 'github' in step ? (
                     <button className="btn small" onClick={() => runGithub(step.github)}>
                       🌐 {typeof step.github === 'function' ? 'paste your public key on GitHub' : describeAction('you', step.github).replace(/^\S+ /, '')}
+                    </button>
+                  ) : 'command' in step ? (
+                    <button className="cmd-chip" onClick={() => typeFor(step.command)}>
+                      ⌨ type the command
                     </button>
                   ) : 'hub' in step ? (
                     <button className="btn small" onClick={() => runHub(step.hub)}>
