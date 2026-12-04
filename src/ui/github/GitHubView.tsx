@@ -4,6 +4,7 @@ import { canWrite } from '../../sim/github/model'
 import type { World } from '../../sim/types'
 import { formatRelative } from '../../sim/util/time'
 import { pageFromLink, urlOf, type GhPage } from './nav'
+import { RunPage } from './ActionsPages'
 import { ComparePage, PullPage } from './PullPages'
 import { RepoPage } from './RepoPage'
 import './github.css'
@@ -85,6 +86,7 @@ export function GitHubView({ page, setPage, setActor, ...props }: Props) {
         {page.kind === 'repo' && <RepoPage {...props} go={go} page={page} />}
         {page.kind === 'compare' && <ComparePage {...props} go={go} page={page} />}
         {page.kind === 'pr' && <PullPage {...props} go={go} page={page} />}
+        {page.kind === 'run' && <RunPage {...props} go={go} page={page} />}
       </div>
     </div>
   )

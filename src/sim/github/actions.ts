@@ -1,6 +1,7 @@
 // What people do on github.com: create repos, add SSH keys, fork, open / review / merge / close pull requests,
 // edit files in the browser, change settings. The UI and the scripted teammates (bots) both use these.
 import { produce, type Draft } from 'immer'
+import { resolveDispatch, triggerDispatch, triggerPullRequest, triggerPush } from '../ci/triggers'
 import { mergeTrees } from '../git/merge'
 import { makeCommit, mergeBase, reachable } from '../git/repo'
 import type { BranchProtection, GhRepo, Hash, LineComment, MergeMethod, Notice, PullRequest, ReviewState, SimEvent, World } from '../types'
@@ -23,6 +24,8 @@ export type GhAction =
   | { type: 'set-secret'; repo: string; name: string; value: string }
   /** A commit made in the browser; `from` starts a new branch from another one. */
   | { type: 'edit-file'; repo: string; branch: string; path: string; content: string | null; message: string; from?: string }
+  /** The "Run workflow" button of a workflow with `on: workflow_dispatch`. */
+  | { type: 'run-workflow'; repo: string; workflow: string; branch: string }
 
 export interface GhResult {
   world: World
@@ -67,6 +70,8 @@ export function describeAction(actor: string, a: GhAction): string {
       return `${actor} set secret ${a.name} on ${a.repo}`
     case 'edit-file':
       return `${actor} edited ${a.path} on ${a.repo}:${a.branch}`
+    case 'run-workflow':
+      return `${actor} ran workflow ${a.workflow} on ${a.repo}:${a.branch}`
   }
 }
 
@@ -102,7 +107,7 @@ function addNotice(w: Draft<World>, n: Omit<Notice, 'time'>, events: SimEvent[])
   events.push({ type: 'notice', notice })
 }
 
-function mergePr(w: Draft<World>, actor: string, pr: Draft<PullRequest>, method: MergeMethod): Hash {
+function mergePr(w: Draft<World>, actor: string, pr: Draft<PullRequest>, method: MergeMethod, events: SimEvent[]): Hash {
   const base = repoOf(w, pr.repo)
   const head = repoOf(w, pr.head.repo)
   const headTip = head.branches[pr.head.branch]
@@ -148,6 +153,8 @@ function mergePr(w: Draft<World>, actor: string, pr: Draft<PullRequest>, method:
   pr.state = 'merged'
   pr.merge = { commit: tip, method, by: actor, time: w.clock }
   pr.timeline.push({ type: 'merged', author: actor, time: w.clock })
+  // Merging is a push to the base branch, so push workflows run on the result.
+  triggerPush(w, pr.repo, pr.base, baseTip, tip, actor, events)
   return tip
 }
 
@@ -235,6 +242,7 @@ export function applyGithub(world: World, actor: string, action: GhAction, notic
           pr.timeline.push({ type: 'commits', author: actor, hashes: commits, time: now })
           copyCommits(base, head, headTip)
           w.github.pulls.push(pr)
+          triggerPullRequest(w, w.github.pulls[w.github.pulls.length - 1], actor, events)
           created = String(number)
           break
         }
@@ -259,7 +267,7 @@ export function applyGithub(world: World, actor: string, action: GhAction, notic
           requireWrite(repoOf(w, action.repo), actor)
           const blockers = mergeBlockers(w, pr as PullRequest)
           if (blockers.length) throw refuse(`Merging is blocked: ${blockers.join(' ')}`)
-          mergePr(w, actor, pr, action.method)
+          mergePr(w, actor, pr, action.method, events)
           break
         }
         case 'close-pr': {
@@ -276,6 +284,7 @@ export function applyGithub(world: World, actor: string, action: GhAction, notic
           if (pr.state !== 'closed') throw refuse('Only closed pull requests can be reopened.')
           pr.state = 'open'
           pr.timeline.push({ type: 'reopened', author: actor, time: now })
+          triggerPullRequest(w, pr, actor, events)
           break
         }
         case 'delete-branch': {
@@ -325,7 +334,18 @@ export function applyGithub(world: World, actor: string, action: GhAction, notic
           repo.branches[action.branch] = c.hash
           repo.pushes.push({ branch: action.branch, actor, time: now })
           events.push({ type: 'pushed', repo: action.repo, branch: action.branch, from: tip ?? null, to: c.hash, actor })
-          recordPrPush(w, action.repo, action.branch, actor, tip ?? null, c.hash)
+          triggerPush(w, action.repo, action.branch, tip ?? null, c.hash, actor, events)
+          recordPrPush(w, action.repo, action.branch, actor, tip ?? null, c.hash, events)
+          break
+        }
+        case 'run-workflow': {
+          const repo = repoOf(w, action.repo)
+          requireWrite(repo, actor)
+          const tip = repo.branches[action.branch]
+          if (!tip) throw refuse(`Branch ${action.branch} does not exist.`)
+          const target = resolveDispatch(repo.commits[tip].tree, action.workflow)
+          if ('error' in target) throw refuse(target.error)
+          triggerDispatch(w, action.repo, target.path, action.branch, actor, events)
           break
         }
       }
@@ -341,7 +361,7 @@ export function applyGithub(world: World, actor: string, action: GhAction, notic
 }
 
 /** A push to a PR's head branch shows up in the PR's timeline. */
-export function recordPrPush(w: Draft<World>, repo: string, branch: string, actor: string, from: Hash | null, to: Hash) {
+export function recordPrPush(w: Draft<World>, repo: string, branch: string, actor: string, from: Hash | null, to: Hash, events: SimEvent[]) {
   for (const pr of w.github.pulls) {
     if (pr.state !== 'open' || pr.head.repo !== repo || pr.head.branch !== branch) continue
     const ghRepo = w.github.repos[repo]
@@ -350,5 +370,7 @@ export function recordPrPush(w: Draft<World>, repo: string, branch: string, acto
     if (added.length) pr.timeline.push({ type: 'commits', author: actor, hashes: added, time: w.clock })
     const base = w.github.repos[pr.repo]
     if (base !== ghRepo) for (const h of reachable(ghRepo, [to])) if (!base.commits[h]) base.commits[h] = ghRepo.commits[h]
+    // New commits on a PR's head branch re-run its pull_request workflows.
+    if (added.length) triggerPullRequest(w, pr, actor, events)
   }
 }

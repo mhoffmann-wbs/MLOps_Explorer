@@ -24,7 +24,7 @@ function committedWithUsers(): World {
 }
 
 /** As above, plus an SSH key that is registered on Ada's GitHub account. */
-function connected(): World {
+export function connected(): World {
   const w = prepare(committedWithUsers(), 'you', ['ssh-keygen -t ed25519 -C "ada@example.com"']).world
   return trustMachine(w, 'you', 'ada')
 }

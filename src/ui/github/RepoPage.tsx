@@ -4,6 +4,7 @@ import { reachable, subject } from '../../sim/git/repo'
 import type { BranchProtection, GhRepo } from '../../sim/types'
 import { short } from '../../sim/util/hash'
 import { formatRelative } from '../../sim/util/time'
+import { ActionsTab, CommitMark } from './ActionsPages'
 import { ErrorFlash, type GhProps } from './GitHubView'
 import type { GhPage, RepoTab } from './nav'
 
@@ -15,6 +16,7 @@ const TABS: [RepoTab, string][] = [
   ['code', '<> Code'],
   ['commits', 'Commits'],
   ['pulls', 'Pull requests'],
+  ['actions', 'Actions'],
   ['settings', 'Settings'],
 ]
 
@@ -65,6 +67,7 @@ export function RepoPage(props: Props) {
       {page.tab === 'code' && <CodeTab {...props} repo={repo} />}
       {page.tab === 'commits' && <CommitsTab {...props} repo={repo} />}
       {page.tab === 'pulls' && <PullsTab {...props} />}
+      {page.tab === 'actions' && <ActionsTab {...props} repo={repo} writer={writer} />}
       {page.tab === 'settings' && writer && <SettingsTab {...props} repo={repo} />}
     </div>
   )
@@ -173,6 +176,7 @@ function CodeTab({ world, actor, go, type, page, repo }: Props & { repo: GhRepo 
       <div className="gh-last-commit">
         <b>{tip.author.name}</b> {subject(tip)} <code className="muted">{short(tip.hash)}</code>
         <span className="muted"> · {formatRelative(tip.time, world.clock)}</span>
+        <CommitMark world={world} repo={page.repo} commit={tip.hash} go={go} />
       </div>
       {openFile ? (
         <div className="gh-file">
@@ -238,7 +242,10 @@ function CommitsTab({ world, page, repo, go }: Props & { repo: GhRepo }) {
                 {c.parents.length > 1 ? ' · merge commit' : ''}
               </span>
             </span>
-            <code>{short(c.hash)}</code>
+            <span className="gh-commit-end">
+              <CommitMark world={world} repo={page.repo} commit={c.hash} go={go} />
+              <code>{short(c.hash)}</code>
+            </span>
           </li>
         ))}
       </ul>
@@ -336,6 +343,9 @@ function SettingsTab({ world, act, page, repo }: Props & { repo: GhRepo }) {
           <input type="checkbox" checked={!!rules?.requireChecks} onChange={(e) => setRules({ requireChecks: e.target.checked })} /> Require status checks to pass
           (GitHub Actions)
         </label>
+        <p className="muted gh-note">
+          Needs a workflow with an <code>on: pull_request</code> trigger. Without one, no checks ever run on the pull request and GitHub has nothing to wait for.
+        </p>
       </section>
       <section>
         <h3>Secrets and variables → Actions</h3>

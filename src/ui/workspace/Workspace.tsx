@@ -38,7 +38,7 @@ function useStoredFlag(key: string, initial: boolean): [boolean, (b: boolean) =>
   return [value, set]
 }
 
-export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: string; initialView?: 'laptop' | 'github' }) {
+export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: string; initialView?: 'laptop' | 'github' | 'actions' }) {
   const ws = useWorkspace(missionId)
   const { world, machineId, session } = ws
   const machine = world.machines[machineId]
@@ -52,8 +52,12 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
   }
   const setOpenPath = (path: string | null) => setChosen({ path, at: session.cursor })
   const [showButtons, setShowButtons] = useStoredFlag('mlops-explorer:buttons', true)
-  const [view, setView] = useState<'laptop' | 'github'>(initialView)
-  const [ghPage, setGhPage] = useState<GhPage>({ kind: 'home' })
+  const [view, setView] = useState<'laptop' | 'github'>(initialView === 'actions' ? 'github' : initialView)
+  const [ghPage, setGhPage] = useState<GhPage>(() => {
+    // The top-level Actions tab opens the Actions tab of the student's own repository (or the GitHub home if there is none yet).
+    const mine = initialView === 'actions' ? Object.values(world.github.repos).find((r) => r.owner === ws.actor) : undefined
+    return mine ? { kind: 'repo', repo: `${mine.owner}/${mine.name}`, tab: 'actions' } : { kind: 'home' }
+  })
   const toasts = ws.snap.events.flatMap((e) => (e.type === 'notice' ? [e.notice] : []))
   const showOnGitHub = (page: GhPage) => {
     setGhPage(page)

@@ -11,6 +11,7 @@ import { abs, isDir, listDir, mkdirp, writeFile } from '../shell/fs'
 import type { GhRepo, Hash, Repo } from '../types'
 import { hashText, short } from '../util/hash'
 import { basename } from '../util/path'
+import { triggerPush } from '../ci/triggers'
 import { recordPrPush } from './actions'
 import { canRead, canWrite, HOST, parseRemoteUrl, sshIdentity, type RemoteUrl } from './model'
 
@@ -526,7 +527,8 @@ export function push(ctx: Ctx, args: string[]) {
     gh.branches[u.dst] = src
     gh.pushes.push({ branch: u.dst, actor, time: ctx.world.clock })
     repo.remoteBranches[`${remoteName}/${u.dst}`] = src
-    recordPrPush(ctx.world, parsed.full, u.dst, actor, old ?? null, src)
+    triggerPush(ctx.world, parsed.full, u.dst, old ?? null, src, actor, ctx.events)
+    recordPrPush(ctx.world, parsed.full, u.dst, actor, old ?? null, src, ctx.events)
     emit(ctx, { type: 'pushed', repo: parsed.full, branch: u.dst, from: old ?? null, to: src, actor })
     if (!old) {
       lines.push({ text: ` * [new branch]      ${ref}` })

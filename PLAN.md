@@ -4,7 +4,7 @@ Goal: a fully simulated, highly visual playground where students learn git, GitH
 
 ## Status
 
-M1–M5 are done: scaffold, git engine, workspace UI, GitHub simulation, and the Python tools (interpreter, pytest, ruff, pip/conda/venv, pre-commit) with Chapters 1–3 playable. Next: M6 (GitHub Actions).
+M1–M6 are done: scaffold, git engine, workspace UI, GitHub simulation, the Python tools (interpreter, pytest, ruff, pip/conda/venv, pre-commit) and GitHub Actions, with Chapters 1–4 playable. Next: M7 (Docker).
 
 ## Product decisions
 
@@ -315,6 +315,7 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 ### M6: GitHub Actions
 - `ci.yml` parser (with `yaml` error locations), trigger/paths matching, `needs` DAG, runner step executors reusing M5 tools, secrets masking, deterministic logs/durations.
 - Actions UI (run list, job graph, logs), PR checks + branch protection integration. Ch. 4 missions with tests.
+- Done. Notes: runs execute synchronously when triggered (push, merge, PR opened/updated, `run-workflow`) on an ephemeral runner machine through the real `exec()`, so `pip`, `pytest` and `ruff` evaluate the pushed files; the UI replays fresh runs as queued → in progress → done. `src/sim/ci/uses.ts` is the actions catalogue: the `docker/*` actions are stubs that M7 replaces. Not supported: `matrix`, step outputs / `needs.*` contexts, tag pushes, `types` filters, reusable workflows, enforced `timeout-minutes`; each says so in the run's problems.
 
 ### M7: Docker
 - Dockerfile parser, build context + `.dockerignore`, layer cache keys, multi-stage, image sizes, containers/volumes/`-it` shell, compose subset, registry + `docker login/push/pull`, `docker/build-push-action` integration in CI.

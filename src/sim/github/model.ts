@@ -1,5 +1,6 @@
 // GitHub model helpers: URLs, permissions, SSH identity, pull request state.
 import type { Draft } from 'immer'
+import { prChecks } from '../ci'
 import { isAncestor, mergeBase, reachable, type CommitGraph } from '../git/repo'
 import { mergeTrees } from '../git/merge'
 import type { GhRepo, Hash, Machine, PullRequest, World } from '../types'
@@ -126,6 +127,11 @@ export function mergeBlockers(world: W, pr: PullRequest): string[] {
   if (rules?.requiredApprovals) {
     const approvals = [...states.entries()].filter(([who, s]) => s === 'approved' && who !== pr.author).length
     if (approvals < rules.requiredApprovals) out.push(`At least ${rules.requiredApprovals} approving review is required.`)
+  }
+  if (rules?.requireChecks) {
+    const checks = prChecks(world, pr)
+    if (checks.state === 'failure') out.push('Required status checks have not passed.')
+    else if (checks.state !== 'success') out.push('Waiting for status checks to be reported.')
   }
   return out
 }

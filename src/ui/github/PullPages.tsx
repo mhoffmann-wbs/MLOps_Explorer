@@ -4,6 +4,7 @@ import { mergeBase, reachable, subject } from '../../sim/git/repo'
 import type { LineComment, MergeMethod, PrEvent, PullRequest, ReviewState, Tree } from '../../sim/types'
 import { short } from '../../sim/util/hash'
 import { formatRelative } from '../../sim/util/time'
+import { PrChecks } from './ActionsPages'
 import { DiffView } from './DiffView'
 import { ErrorFlash, type GhProps } from './GitHubView'
 import type { GhPage, PrTab } from './nav'
@@ -230,7 +231,7 @@ function Timeline({ e, graph, now }: { e: PrEvent; graph: Graph; now: number }) 
   }
 }
 
-function Conversation({ pr, world, actor, run, graph }: { pr: PullRequest; world: GhProps['world']; actor: string; run: Run; go: GhProps['go']; graph: Graph }) {
+function Conversation({ pr, world, actor, run, go, graph }: { pr: PullRequest; world: GhProps['world']; actor: string; run: Run; go: GhProps['go']; graph: Graph }) {
   const [comment, setComment] = useState('')
   const [method, setMethod] = useState<MergeMethod>('merge')
   const writer = canWrite(world.github.repos[pr.repo], actor)
@@ -252,6 +253,7 @@ function Conversation({ pr, world, actor, run, graph }: { pr: PullRequest; world
         <Timeline key={i} e={e} graph={graph} now={world.clock} />
       ))}
 
+      {pr.state === 'open' && <PrChecks world={world} pr={pr} go={go} />}
       {pr.state === 'open' && (
         <div className={'gh-merge-box' + (blockers.length ? ' blocked' : ' ready')}>
           {states.size > 0 && (

@@ -653,3 +653,169 @@ tr:hover .add-comment,
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Actions ---------- */
+.gh-st {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: var(--text-3);
+}
+.gh-st.success { background: var(--ok); }
+.gh-st.failure { background: var(--bad); }
+.gh-st.startup_failure { background: var(--warn); }
+.gh-st.skipped { background: var(--text-3); }
+.gh-st.queued { background: transparent; color: var(--text-3); border: 2px solid var(--text-3); }
+.gh-st.running { background: transparent; border: 2px solid color-mix(in srgb, var(--warn) 35%, transparent); }
+.gh-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--warn);
+  animation: gh-rot 0.8s linear infinite;
+}
+@keyframes gh-rot { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .gh-spin, .gh-jobbox .spin { animation-duration: 3s; }
+}
+
+.gh-actions-layout { display: grid; grid-template-columns: 190px 1fr; gap: 16px; align-items: start; }
+.gh-actions-side { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.gh-actions-side .gh-link { text-align: left; }
+.gh-actions-side .gh-link.active { font-weight: 700; color: var(--text); }
+.gh-actions-side .gh-jobtab { display: flex; align-items: center; gap: 6px; }
+.gh-actions-main { min-width: 0; }
+.gh-runs-head { font-weight: 600; padding: 8px 4px; border-bottom: 1px solid var(--border); }
+.gh-runs { margin: 0; padding: 0; list-style: none; }
+.gh-run-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  padding: 10px 4px;
+  color: var(--text);
+}
+.gh-run-row:hover { background: var(--surface-2); }
+.gh-run-main { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
+.gh-run-main .muted { font-size: 12.5px; }
+.gh-run-time { font-size: 12px; text-align: right; white-space: nowrap; }
+.gh-chip {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.gh-dispatch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.gh-dispatch-ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.gh-warnbox, .gh-problems {
+  border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+.gh-warnbox ul, .gh-problems ul { margin: 6px 0; padding-left: 0; list-style: none; }
+.gh-problems.error { border-color: color-mix(in srgb, var(--bad) 50%, transparent); background: color-mix(in srgb, var(--bad) 10%, var(--surface)); }
+.gh-problems li { padding: 3px 0; }
+.gh-problems li.error { color: var(--bad); }
+.gh-problems li.warning { color: var(--warn); }
+.gh-problems li > span:last-child { color: var(--text); }
+.gh-where { font-size: 12px; }
+
+.gh-crumbs { margin-bottom: 6px; }
+.gh-run-head { display: flex; gap: 12px; align-items: flex-start; }
+.gh-run-head .gh-st { width: 28px; height: 28px; font-size: 16px; margin-top: 4px; }
+.gh-run-head h2 { margin: 0 0 4px; }
+.gh-run-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.gh-run-facts dt { font-size: 11.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; }
+.gh-run-facts dd { margin: 2px 0 0; font-weight: 600; }
+
+.gh-graph-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); padding: 6px; }
+.gh-jobgraph { display: block; margin: 0 auto; }
+.gh-edge path { fill: none; stroke: var(--text-3); stroke-width: 2; }
+.gh-edge.lit path { stroke: var(--ok); }
+.gh-jobbox { cursor: pointer; outline: none; }
+.gh-jobbox rect { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; transition: stroke 0.3s, fill 0.3s; }
+.gh-jobbox:hover rect, .gh-jobbox:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
+.gh-jobbox.success rect { stroke: var(--ok); }
+.gh-jobbox.failure rect { stroke: var(--bad); }
+.gh-jobbox.running rect { stroke: var(--warn); fill: color-mix(in srgb, var(--warn) 8%, var(--surface)); }
+.gh-jobbox .ic { fill: var(--text-3); }
+.gh-jobbox.success .ic { fill: var(--ok); }
+.gh-jobbox.failure .ic { fill: var(--bad); }
+.gh-jobbox.queued .ic, .gh-jobbox.running .ic { fill: none; stroke: var(--text-3); stroke-width: 2; }
+.gh-jobbox .glyph { fill: #fff; font-size: 14px; font-weight: 700; }
+.gh-jobbox.queued .glyph { fill: var(--text-3); }
+.gh-jobbox .spin {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 2.5;
+  stroke-dasharray: 14 24;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gh-rot 0.8s linear infinite;
+}
+.gh-jobbox .name { fill: var(--text); font-size: 14px; font-weight: 600; }
+.gh-jobbox .dur { fill: var(--text-2); font-size: 12px; }
+
+.gh-jobview { display: grid; grid-template-columns: 190px 1fr; gap: 16px; align-items: start; margin-top: 12px; }
+.gh-jobmain { min-width: 0; }
+.gh-jobmain h3 { margin-top: 0; }
+.gh-steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.gh-step + .gh-step { border-top: 1px solid var(--border); }
+.gh-step-head { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: var(--surface); color: var(--text); padding: 8px 10px; text-align: left; }
+.gh-step-head:hover:not(:disabled) { background: var(--surface-2); }
+.gh-step-head:disabled { cursor: default; opacity: 1; }
+.gh-step-head .gh-st { width: 18px; height: 18px; font-size: 11px; }
+.gh-step-name { flex: 1; min-width: 0; }
+.gh-step.queued .gh-step-name { color: var(--text-3); }
+.gh-chev { width: 10px; color: var(--text-3); }
+.gh-log { background: var(--term-bg); color: var(--term-text); font-family: var(--mono); font-size: 12.5px; padding: 8px 0; overflow-x: auto; }
+.gh-log-line { display: flex; gap: 12px; padding: 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5em; }
+.gh-log-no { flex: none; width: 3ch; text-align: right; color: var(--term-muted); user-select: none; }
+
+.gh-checks { border: 1px solid var(--border); border-left-width: 4px; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.gh-checks.success { border-left-color: var(--ok); }
+.gh-checks.failure { border-left-color: var(--bad); }
+.gh-checks.pending { border-left-color: var(--warn); }
+.gh-checks-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gh-checks ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.gh-checks li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); }
+.gh-check-name { flex: 1; min-width: 0; }
+.gh-commit-end { display: inline-flex; align-items: center; gap: 8px; }
+.gh-commit-mark { border: none; background: none; padding: 0 2px; margin-left: 6px; vertical-align: middle; display: inline-flex; }
+.gh-commit-mark .gh-st { width: 16px; height: 16px; font-size: 10px; }
+
+@media (max-width: 640px) {
+  .gh-actions-layout, .gh-jobview { grid-template-columns: 1fr; }
+  .gh-actions-side { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
+  .gh-run-row { flex-wrap: wrap; }
+  .gh-run-time { text-align: left; }
+}

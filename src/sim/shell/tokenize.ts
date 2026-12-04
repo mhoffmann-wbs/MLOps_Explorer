@@ -15,13 +15,18 @@ export interface ExpandEnv {
   HOME: string
   PWD: string
   USER: string
+  /** Further variables (a CI runner's `env:`). Unknown names are left as typed. */
+  vars?: Record<string, string>
 }
 
-/** Expands `$(pwd)`, `$PWD`, `$HOME`, `$USER` (and `${…}` forms) in unquoted or double-quoted text. */
+/** Expands `$(pwd)`, `$PWD`, `$HOME`, `$USER`, `$NAME` from `vars` (and `${…}` forms) in unquoted or double-quoted text. */
 function expand(text: string, env: ExpandEnv): string {
   return text
     .replace(/\$\(\s*pwd\s*\)/g, env.PWD)
-    .replace(/\$\{?(HOME|PWD|USER)\}?/g, (_, name: keyof ExpandEnv) => env[name])
+    .replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (whole, name: string) => {
+      if (name === 'HOME' || name === 'PWD' || name === 'USER') return env[name]
+      return env.vars && name in env.vars ? env.vars[name] : whole
+    })
 }
 
 export function tokenize(line: string, env: ExpandEnv): Segment[] {

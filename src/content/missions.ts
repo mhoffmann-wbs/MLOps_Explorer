@@ -180,6 +180,45 @@ export const MISSION_TEXT: Record<string, MissionText> = {
     ],
     success: 'Clean, consistent and checked. Bonus: a pre-commit hook (`.pre-commit-config.yaml` with ruff, then `pre-commit install`) runs these checks before every commit.',
   },
+  'actions-1-first-workflow': {
+    intro: [
+      'Your tests pass on your laptop. But will Robin remember to run them before pushing? Will you, on a Friday afternoon? GitHub Actions can run them for you on every push, on a fresh machine, every single time.',
+      'A workflow is a YAML file in `.github/workflows/`. It says *when* to run (`on:`), *where* (`runs-on:`, a fresh virtual machine) and *what* (`steps:`). Write one, push it, and watch the run in the Actions tab.',
+    ],
+    hints: [
+      'Create `.github/workflows/ci.yml` in the editor. The exact folder matters: GitHub looks nowhere else. Start with `name: CI` and an `on:` section: `push:` with `branches: [ main ]`.',
+      'Add a job: `jobs:` → `build:` → `runs-on: ubuntu-latest` and `steps:`. The first step is always `uses: actions/checkout@v4` (it copies your repository onto the runner), then `uses: actions/setup-python@v5` with `python-version: "3.11"`.',
+      'Then `run:` steps: `pip install -r requirements.txt` and `pytest -v`. YAML is picky about indentation: two spaces per level, and list items start with `- `.',
+      'Commit and `git push`, then open 🌐 GitHub → Actions. Finally add a `paths:` filter (`"src/**"`, `"tests/**"`, `"requirements.txt"`, `".github/workflows/**"`), change only the README, push, and see that nothing runs.',
+    ],
+    success: 'GitHub now tests every push for you, and skips pushes that only touch documentation. That is continuous integration.',
+  },
+  'actions-2-red-to-green': {
+    intro: [
+      'You have three commits waiting on your laptop. They were made in a hurry, and each one hides a problem. Push them and let CI find out what is wrong.',
+      'A red ❌ is not a disaster: it is CI doing its job. Open the failed run, find the step that failed, read its log from the bottom up, fix the cause locally, push again. Repeat until green.',
+    ],
+    hints: [
+      '`git push`, then open the run in the Actions tab. "Invalid workflow file" means no job ran at all: the YAML itself is broken. The message names the line.',
+      'Look at that line in `.github/workflows/ci.yml`: one key is indented one space too far. Fix it, `git commit -am "ci: …"`, `git push`.',
+      'Now the "Install dependencies" step fails: pip cannot find a package. Compare `requirements.txt` with what you need. (Running `pip install -r requirements.txt` locally shows the same error.)',
+      'Next the tests fail. The log shows which assertion. `git log --oneline` and `git show` reveal the commit that broke the conversion; fix `src/clean.py`, run `pytest` locally, then push.',
+    ],
+    success: 'Red, red, red, green. Every failure pointed at exactly one step and one cause. Reading logs is the core CI skill.',
+  },
+  'actions-3-pr-checks': {
+    intro: [
+      'Checking `main` after a push is good. Checking a change *before* it reaches `main` is better. With a `pull_request` trigger, every pull request gets its checks, and branch protection can refuse to merge until they pass.',
+      'You will also split the workflow into two jobs, tests and lint, which run in parallel on separate machines: faster feedback, and you see at a glance which kind of problem you have.',
+    ],
+    hints: [
+      'Work on a branch: `git switch -c feature/parallel-checks`. In `ci.yml`, add `pull_request:` under `on:` and split the job into `test` and `lint-and-format`. Jobs without `needs:` run in parallel.',
+      'The lint job runs `ruff check .` and `ruff format . --check`. While you are at it, your quick debug `print(df.head())` in `clean.py` comes along. Commit, push with `-u`, and open a pull request on GitHub.',
+      'In Settings → Branches, protect `main`: require a pull request and require status checks to pass. Now try to merge: the failing lint check blocks it.',
+      'Remove the print, commit, `git push`. The pull request gets a new run; when both checks are green, merge. Then `git switch main` and `git pull`.',
+    ],
+    success: 'No change reaches main without passing tests and lint. You built the gate the whole CI/CD pipeline will rely on.',
+  },
 }
 
 export const SANDBOX_TEXT = {

@@ -117,7 +117,7 @@ export function MissionPanel({ mode, setMode, goals, completed, hintsShown, reve
           </ul>
 
           {done && (
-            <div className="success">
+            <div className="mission-success">
               <b>🎉 Mission complete!</b> {text.success}
               {next && (
                 <button className="btn primary" onClick={() => setMode({ kind: 'mission', id: next.id })}>

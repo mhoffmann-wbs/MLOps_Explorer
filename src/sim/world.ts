@@ -50,7 +50,7 @@ export function createMachine(setup: MachineSetup): Machine {
 }
 
 export function createWorld(machines: Machine[]): World {
-  return produce({ clock: START_CLOCK, seq: 1, machines: {}, github: { users: {}, repos: {}, pulls: [] }, notices: [] } as World, (w) => {
+  return produce({ clock: START_CLOCK, seq: 1, machines: {}, github: { users: {}, repos: {}, pulls: [], runs: [] }, notices: [] } as World, (w) => {
     for (const m of machines) w.machines[m.id] = m
   })
 }
@@ -105,7 +105,7 @@ export function exec(world: World, machineId: string, line: string): CommandResu
   if (!machine) throw new Error(`unknown machine ${machineId}`)
   let segments: Segment[]
   try {
-    segments = tokenize(line, { HOME: machine.home, PWD: machine.cwd, USER: machine.user })
+    segments = tokenize(line, { HOME: machine.home, PWD: machine.cwd, USER: machine.user, vars: machine.env })
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e
     return { world, output: [{ text: `parse error: ${e.message}`, tone: 'err' }], events: [], exitCode: 1 }

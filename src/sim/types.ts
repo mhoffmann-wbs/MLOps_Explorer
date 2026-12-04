@@ -107,6 +107,8 @@ export interface Machine {
   globalConfig: Record<string, string>
   /** Python environments; absent means a fresh system Python with nothing installed. */
   python?: PythonState
+  /** Extra environment variables (`$NAME` in commands). Set on CI runners from `env:`; laptops have none. */
+  env?: Record<string, string>
 }
 
 export interface PyEnv {
@@ -191,11 +193,78 @@ export interface PullRequest {
   timeline: PrEvent[]
 }
 
+// ---- GitHub Actions ----
+
+export type RunEvent = 'push' | 'pull_request' | 'workflow_dispatch'
+/** `startup_failure`: the workflow file is invalid, so no job ran. */
+export type RunConclusion = 'success' | 'failure' | 'skipped' | 'startup_failure'
+
+export interface StepRun {
+  name: string
+  conclusion: 'success' | 'failure' | 'skipped'
+  /** Deterministic duration. */
+  seconds: number
+  /** Log lines as the Actions UI shows them (secret values already masked as `***`). */
+  log: OutputLine[]
+}
+
+export interface JobRun {
+  /** Job id from the YAML (`test`). */
+  id: string
+  /** Display name (`name:` or the id). */
+  name: string
+  needs: string[]
+  runsOn: string
+  conclusion: 'success' | 'failure' | 'skipped'
+  seconds: number
+  steps: StepRun[]
+}
+
+/** A problem found in the workflow file, with its location when known (1-based). */
+export interface WorkflowProblem {
+  message: string
+  line?: number
+  col?: number
+  /** Warnings (e.g. a hard-coded password) don't stop the run. */
+  severity: 'error' | 'warning'
+}
+
+export interface WorkflowRun {
+  /** Unique across the world; also the URL id (`/actions/runs/7`). */
+  id: number
+  /** Base repository the run belongs to, `owner/name`. */
+  repo: string
+  /** Per-repo run number (#1, #2, …). */
+  number: number
+  /** Path of the workflow file (`.github/workflows/ci.yml`). */
+  workflow: string
+  /** Workflow `name:` (or the file path when absent). */
+  name: string
+  event: RunEvent
+  /** Branch that was pushed, or the PR's head branch. */
+  branch: string
+  /** Commit the run checked out. */
+  commit: Hash
+  /** Subject line of `commit`, as the run list shows it. */
+  title: string
+  actor: string
+  /** Set for `pull_request` runs. */
+  pr?: number
+  created: number
+  conclusion: RunConclusion
+  /** Total duration in seconds. */
+  seconds: number
+  problems: WorkflowProblem[]
+  jobs: JobRun[]
+}
+
 export interface GitHub {
   users: Record<string, GhUser>
   /** Keyed by `owner/name`. */
   repos: Record<string, GhRepo>
   pulls: PullRequest[]
+  /** Workflow runs across all repos, oldest first. */
+  runs: WorkflowRun[]
 }
 
 /** Something a teammate (bot) or GitHub did that the student should notice. */
@@ -242,6 +311,8 @@ export type SimEvent =
   | { type: 'pushed'; repo: string; branch: string; from: Hash | null; to: Hash | null; actor: string }
   | { type: 'fetched'; machine: string; repo: string }
   | { type: 'gh'; action: string; repo: string; actor: string; pr?: number }
+  /** A workflow run was triggered (and, in the simulation, finished immediately). */
+  | { type: 'workflow-run'; repo: string; run: number; conclusion: RunConclusion }
   | { type: 'notice'; notice: Notice }
 
 export interface CommandResult {
