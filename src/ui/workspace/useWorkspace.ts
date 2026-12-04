@@ -5,6 +5,7 @@ import { missionById, sandboxStart } from '../../sim/missions'
 import { goalStatus } from '../../sim/missions/runner'
 import type { HubAction } from '../../sim/docker/hub'
 import type { GhAction } from '../../sim/github/actions'
+import { WORKSPACE_KEY } from './progress'
 import { current, perform, replay, rewind, sessionSteps, startSession, type Session, type SessionStep } from '../../sim/session'
 
 export type Mode = { kind: 'sandbox' } | { kind: 'mission'; id: string }
@@ -16,12 +17,11 @@ interface Stored {
   hints: Record<string, number>
 }
 
-const KEY = 'mlops-explorer:workspace:v1'
 const keyOf = (mode: Mode) => (mode.kind === 'sandbox' ? 'sandbox' : mode.id)
 
 function load(): Stored {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(WORKSPACE_KEY)
     if (raw) return JSON.parse(raw) as Stored
   } catch {
     /* storage unavailable or corrupt */
@@ -29,12 +29,9 @@ function load(): Stored {
   return { mode: { kind: 'sandbox' }, sessions: {}, completed: [], hints: {} }
 }
 
-/** Ids of the missions completed so far (for the overview's progress). */
-export const loadCompleted = (): string[] => load().completed
-
 function save(stored: Stored) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(stored))
+    localStorage.setItem(WORKSPACE_KEY, JSON.stringify(stored))
   } catch {
     /* storage unavailable or full */
   }
@@ -84,7 +81,11 @@ export function useWorkspace(initialMission?: string) {
   const [chosenMachine, setMachine] = useState<string | null>(null)
   // The sandbox can act on GitHub as anyone ("switch hats"); missions act as the student.
   const [sandboxActor, setActor] = useState('ada')
-  const actor = mission ? (mission.student ?? 'ada') : sandboxActor
+  const student = mission?.student ?? 'ada'
+  const actor = mission ? student : sandboxActor
+  // In a mission the student may look at GitHub through a teammate's eyes, but only act as themselves.
+  const [hat, setHat] = useState<string | null>(null)
+  const viewAs = mission && hat && mission.hats?.includes(hat) ? hat : actor
   const snap = current(session)
   const machineId = chosenMachine && snap.state.world.machines[chosenMachine] ? chosenMachine : defaultMachine
   const goals = useMemo(() => (mission ? goalStatus(mission, snap.state) : []), [mission, snap])
@@ -109,12 +110,14 @@ export function useWorkspace(initialMission?: string) {
   /** Does something on github.com; returns GitHub's refusal message, if any. */
   const github = useCallback(
     (action: GhAction): string | undefined => {
+      if (viewAs !== actor)
+        return `You are looking at GitHub as @${viewAs}. In this mission @${viewAs} is played by a scripted teammate, so you can look around but not act. Switch back to @${actor} to continue.`
       const next = perform(session, { machine: machineId, actor, github: action }, bots)
       setSession(next)
       const out = current(next).output[0]
       return current(next).exitCode ? out?.text : undefined
     },
-    [session, machineId, actor, bots],
+    [session, machineId, actor, viewAs, bots],
   )
   /** Does something on the registry website; returns its refusal message, if any. */
   const hub = useCallback(
@@ -136,10 +139,11 @@ export function useWorkspace(initialMission?: string) {
       sessions.current = { ...sessions.current, [keyOf(mode)]: { steps: sessionSteps(session), cursor: session.cursor } }
       setStoredCompleted(completed)
       setMachine(null)
+      setHat(null)
       setModeState(next)
       setSession(build(next, sessions.current[keyOf(next)]))
     },
-    [mode, session, completed],
+    [mode, session, completed, setMachine, setHat],
   )
 
   const reset = useCallback(() => {
@@ -158,6 +162,10 @@ export function useWorkspace(initialMission?: string) {
     setMachine,
     actor,
     setActor,
+    viewAs,
+    /** The users the GitHub view can switch between, or none. */
+    hats: mission ? (mission.hats?.length ? [student, ...mission.hats] : []) : null,
+    setHat: (login: string) => setHat(login === student ? null : login),
     github,
     hub,
     session,

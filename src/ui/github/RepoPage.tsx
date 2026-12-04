@@ -5,6 +5,7 @@ import type { BranchProtection, GhRepo } from '../../sim/types'
 import { short } from '../../sim/util/hash'
 import { formatRelative } from '../../sim/util/time'
 import { ActionsTab, CommitMark } from './ActionsPages'
+import { FileEditor, type EditMode } from './FileEditor'
 import { ErrorFlash, type GhProps } from './GitHubView'
 import type { GhPage, RepoTab } from './nav'
 
@@ -73,8 +74,10 @@ export function RepoPage(props: Props) {
   )
 }
 
-function CodeTab({ world, actor, go, type, page, repo }: Props & { repo: GhRepo }) {
+function CodeTab({ world, actor, act, go, type, page, repo }: Props & { repo: GhRepo }) {
   const [cloneOpen, setCloneOpen] = useState(false)
+  const [editing, setEditing] = useState<EditMode | null>(null)
+  const [addOpen, setAddOpen] = useState(false)
   const branches = Object.keys(repo.branches).sort()
   const ssh = sshUrl(page.repo)
   if (!branches.length) {
@@ -121,6 +124,26 @@ function CodeTab({ world, actor, go, type, page, repo }: Props & { repo: GhRepo 
     .filter((p) => !world.github.pulls.some((pr) => pr.state === 'open' && pr.head.repo === page.repo && pr.head.branch === p.branch))
   const banner = recent[recent.length - 1]
   const baseRepo = repo.forkOf ?? page.repo
+  const canEdit = canWrite(repo, actor)
+  const noWrite = `You need write access to ${page.repo} to edit files. Fork the repository to propose changes.`
+
+  if (editing)
+    return (
+      <div className="gh-code">
+        <FileEditor
+          actor={actor}
+          act={act}
+          go={go}
+          repo={page.repo}
+          baseRepo={baseRepo}
+          branch={branch}
+          mode={editing}
+          dir={openFile ? (openFile.includes('/') ? openFile.slice(0, openFile.lastIndexOf('/')) : '') : dir}
+          onCancel={() => setEditing(null)}
+          onDone={() => setEditing(null)}
+        />
+      </div>
+    )
 
   return (
     <div className="gh-code">
@@ -152,6 +175,26 @@ function CodeTab({ world, actor, go, type, page, repo }: Props & { repo: GhRepo 
           🕘 {commitCount} commits
         </button>
         <div className="gh-clone-wrap">
+          {!openFile && (
+            <span className="gh-add-wrap">
+              <button className="btn small" disabled={!canEdit} title={canEdit ? undefined : noWrite} onClick={() => setAddOpen((o) => !o)}>
+                Add file ▾
+              </button>
+              {addOpen && (
+                <div className="gh-clone">
+                  <button
+                    className="gh-link"
+                    onClick={() => {
+                      setAddOpen(false)
+                      setEditing({ kind: 'new' })
+                    }}
+                  >
+                    ＋ Create new file
+                  </button>
+                </div>
+              )}
+            </span>
+          )}
           <button className="btn small primary" onClick={() => setCloneOpen((o) => !o)}>
             &lt;&gt; Code ▾
           </button>
@@ -185,6 +228,26 @@ function CodeTab({ world, actor, go, type, page, repo }: Props & { repo: GhRepo 
               ← back
             </button>
             <code>{openFile}</code>
+            <span className="gh-file-actions">
+              <button
+                className="btn small"
+                disabled={!canEdit}
+                title={canEdit ? 'Edit this file' : noWrite}
+                aria-label="Edit this file"
+                onClick={() => setEditing({ kind: 'edit', path: openFile, content: tip.tree[openFile] })}
+              >
+                ✏️ Edit
+              </button>
+              <button
+                className="btn small"
+                disabled={!canEdit}
+                title={canEdit ? 'Delete this file' : noWrite}
+                aria-label="Delete this file"
+                onClick={() => setEditing({ kind: 'delete', path: openFile })}
+              >
+                🗑 Delete
+              </button>
+            </span>
           </div>
           <pre>{tip.tree[openFile]}</pre>
         </div>

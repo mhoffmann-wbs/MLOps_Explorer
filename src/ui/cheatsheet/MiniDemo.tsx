@@ -4,7 +4,7 @@ import { runDemo } from '../../content/demos'
 import { headCommit, subject } from '../../sim/git/repo'
 import { projectRepo } from '../../sim/missions/runner'
 import type { MissionState } from '../../sim/missions/types'
-import type { Repo } from '../../sim/types'
+import type { Repo, WorkflowRun } from '../../sim/types'
 import { short } from '../../sim/util/hash'
 import { edgePath, LANE, layoutGraph, PAD, ROW, x, y } from '../graph/layout'
 import { treeRows, type FileRow } from '../workspace/trees'
@@ -55,7 +55,8 @@ function DemoRun({ demo }: { demo: Demo }) {
   }, [looping])
 
   const state = result[phase]
-  const gitView = (demo.view ?? 'git') === 'git'
+  const view = demo.view ?? 'git'
+  const file = demo.showFile ? result.before.world.machines.you.files[`${result.before.world.machines.you.cwd}/${demo.showFile}`] : undefined
 
   return (
     <>
@@ -72,22 +73,29 @@ function DemoRun({ demo }: { demo: Demo }) {
         <button className={`btn${looping ? ' active' : ''}`} aria-pressed={looping} onClick={() => setLooping(!looping)}>
           {looping ? '⏸ Pause' : '▶ Play'}
         </button>
-        <code className="cs-run">$ {demo.run}</code>
+        <code className="cs-run">$ {result.line}</code>
       </div>
 
+      {file !== undefined && (
+        <figure className="cs-file-view">
+          <figcaption>{demo.showFile}</figcaption>
+          <pre>{file}</pre>
+        </figure>
+      )}
       <div className="cs-stage">
-        {gitView && <GitState state={state} phase={phase} />}
-        <Terminal phase={phase} demo={demo} failed={result.exitCode !== 0} lines={result.output} />
+        {view === 'git' && <GitState state={state} phase={phase} />}
+        {view === 'actions' && <ActionsState state={state} phase={phase} />}
+        <Terminal phase={phase} line={result.line} failed={result.exitCode !== 0} lines={result.output} />
       </div>
       {demo.caption && <p className="cs-caption muted">{demo.caption}</p>}
     </>
   )
 }
 
-function Terminal({ phase, demo, failed, lines }: { phase: Phase; demo: Demo; failed: boolean; lines: { text: string; tone?: string }[] }) {
+function Terminal({ phase, line, failed, lines }: { phase: Phase; line: string; failed: boolean; lines: { text: string; tone?: string }[] }) {
   return (
     <div className="cs-term" aria-live="polite">
-      <div className="cs-term-line cs-prompt">$ {phase === 'after' ? demo.run : ''}</div>
+      <div className="cs-term-line cs-prompt">$ {phase === 'after' ? line : ''}</div>
       {phase === 'before' && <div className="cs-term-line cs-tone-muted">(not run yet)</div>}
       {phase === 'after' &&
         (lines.length ? (
@@ -99,6 +107,46 @@ function Terminal({ phase, demo, failed, lines }: { phase: Phase; demo: Demo; fa
         ) : (
           <div className="cs-term-line cs-tone-muted">(no output{failed ? '' : ': it worked silently'})</div>
         ))}
+    </div>
+  )
+}
+
+// ---- GitHub Actions: the runs a push started ----
+
+const MARK = { success: '✓', failure: '✗', skipped: '–' } as const
+
+/** The workflow runs of the demo's repository, with the jobs and steps of the newest one. */
+function ActionsState({ state, phase }: { state: MissionState; phase: Phase }) {
+  const runs = state.world.github.runs.filter((r) => r.repo === 'ada/weather-cleaner')
+  const run: WorkflowRun | undefined = runs[runs.length - 1]
+  if (!run) return <p className="cs-none muted">No workflow run yet. {phase === 'before' ? 'Push to start one.' : 'This push did not start one.'}</p>
+  return (
+    <div className="cs-workflow-run">
+      <p className="cs-run-head">
+        <span className={`cs-badge cs-badge-${run.conclusion}`}>{MARK[run.conclusion as keyof typeof MARK] ?? '…'} {run.conclusion}</span>{' '}
+        <b>{run.name}</b> <span className="muted">#{run.number} · {run.event} on {run.branch} · {runs.length} {runs.length === 1 ? 'run' : 'runs'} so far</span>
+      </p>
+      {run.problems.map((p, i) => (
+        <p key={i} className="cs-problem">
+          {p.severity}: {p.message}
+        </p>
+      ))}
+      <div className="cs-jobs">
+        {run.jobs.map((j) => (
+          <section key={`${phase}-${j.id}`} className={`cs-job cs-job-${j.conclusion}`}>
+            <h4>
+              {MARK[j.conclusion]} {j.name} {j.needs.length > 0 && <span className="muted">needs {j.needs.join(', ')}</span>}
+            </h4>
+            <ul>
+              {j.steps.map((st, i) => (
+                <li key={i} className={`cs-step cs-step-${st.conclusion}`}>
+                  {MARK[st.conclusion]} {st.name}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   )
 }

@@ -21,7 +21,7 @@ import {
   toRepoPath,
 } from '../repo'
 import { resolveRev, tryResolve } from '../revparse'
-import { setUpstream, trackingInfo } from '../../github/transport'
+import { branchUpstreamLabel, setUpstream, trackingInfo } from '../../github/transport'
 
 type R = Draft<Repo>
 
@@ -131,6 +131,8 @@ export function branch(ctx: Ctx, args: string[]) {
   // Listing
   const filter = (h: Hash) =>
     !(a.flags.merged || a.flags['no-merged']) || (head ? isAncestor(repo, h, head) === !!a.flags.merged : false)
+  const verbosity = args.reduce((n, x) => n + (x === '--verbose' ? 1 : /^-[a-zA-Z]+$/.test(x) ? x.split('v').length - 1 : 0), 0)
+  const veryVerbose = verbosity > 1
   const rows: [string, Hash, boolean][] = []
   if (!a.flags.remotes) {
     if (repo.head.type === 'detached') rows.push([`(HEAD detached at ${short(repo.head.hash)})`, repo.head.hash, true])
@@ -141,7 +143,8 @@ export function branch(ctx: Ctx, args: string[]) {
   }
   const width = Math.max(0, ...rows.map(([n]) => n.length))
   for (const [name, hash, current] of rows) {
-    const text = a.flags.verbose ? `${name.padEnd(width)} ${short(hash)} ${subject(repo.commits[hash])}` : name
+    const up = veryVerbose && name in repo.branches ? branchUpstreamLabel(repo, name) : null
+    const text = a.flags.verbose ? `${name.padEnd(width)} ${short(hash)} ${up ? up + ' ' : ''}${subject(repo.commits[hash])}` : name
     print(ctx, `${current ? '*' : ' '} ${text}`, current ? 'ok' : undefined)
   }
 }

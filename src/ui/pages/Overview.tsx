@@ -1,19 +1,18 @@
 import { useMemo, useState } from 'react'
-import { CHAPTERS } from '../../content/chapters'
+import { CHAPTERS, MISSION_INDEX } from '../../content/chapters'
 import { COMMAND_DOCS } from '../../content/commands'
 import { MAP_EDGES, MAP_NODES, nodeById, TOUR } from '../../content/map'
 import { quizzesForNode } from '../../content/quizzes'
-import { MISSIONS } from '../../sim/missions'
 import { FlowMap } from '../overview/FlowMap'
 import { journeyPackets, type Packet } from '../overview/packets'
 import { usePresenterKeys } from '../present/keys'
 import { Prose } from '../quiz/Prose'
 import { QuizCard } from '../quiz/QuizCard'
 import { href } from '../routes'
-import { loadCompleted } from '../workspace/useWorkspace'
+import { loadCompleted } from '../workspace/progress'
 import './pages.css'
 
-const missionTitle = (id: string) => MISSIONS.find((m) => m.id === id)?.title ?? id
+const missionTitle = (id: string) => MISSION_INDEX.find((m) => m.id === id)?.title ?? id
 
 /** A short chip label: the command itself, or the key for Dockerfile and workflow entries. */
 function commandLabel(id: string): string {
@@ -55,7 +54,7 @@ export function Overview({ present }: { present: boolean }) {
         break a real repository. The map shows the whole journey of a change: click any box to see how it works.
       </p>
       <p className="intro-actions">
-        <a className="btn primary" href={href('workspace', MISSIONS[0].id)}>
+        <a className="btn primary" href={href('workspace', MISSION_INDEX[0].id)}>
           Start with the first mission
         </a>
         <a className="btn" href={href('workspace')}>
@@ -147,7 +146,7 @@ export function Overview({ present }: { present: boolean }) {
       <h2 className="overview-h2">Chapters</h2>
       <ol className="chapters">
         {CHAPTERS.map((c, i) => {
-          const missions = MISSIONS.filter((m) => m.chapter === c.id)
+          const missions = c.missions
           const done = missions.filter((m) => completed.includes(m.id)).length
           return (
             <li key={c.id} className={`card chapter cat-${c.category}`}>

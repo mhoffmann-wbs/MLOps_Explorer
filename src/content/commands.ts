@@ -1,7 +1,9 @@
 // The command cheat sheet: every command, flag, Dockerfile instruction and workflow key the simulation supports.
 // Only what the handlers in src/sim/ really accept is listed. Demos (before/after) are run by the real engine, see demos.ts.
-import type { Step } from '../sim/missions/types'
+import type { MissionState, Step } from '../sim/missions/types'
 import { README } from '../sim/project/files'
+import { DOCKERFILE, DOCKERIGNORE } from '../sim/project/docker'
+import { CI_FIRST, CI_PARALLEL, CI_PIPELINE } from '../sim/project/workflows'
 
 /** Which start world a demo begins on (see demos.ts). */
 export type DemoStart =
@@ -19,6 +21,12 @@ export type DemoStart =
   | 'published'
   /** `quality` with a Dockerfile and Docker Desktop running. */
   | 'docker'
+  /** `docker` plus a Docker Hub account for every person of the cast (ada, robin, kai, noor). */
+  | 'registry'
+  /** Chapter 3's project (tests, ruff) on GitHub as ada/weather-cleaner; main tracks origin/main. */
+  | 'publishedQuality'
+  /** `publishedQuality` plus Docker Hub accounts, for workflows that push images. */
+  | 'pipeline'
 
 export interface Demo {
   /** Label when a command has several demos ("Fast-forward"). */
@@ -26,12 +34,14 @@ export interface Demo {
   start: DemoStart
   /** Steps that must all succeed; the result is the "before" state. */
   setup: Step[]
-  /** The command line to show. Its effect is the "after" state. */
-  run: string
+  /** The command line to show. Its effect is the "after" state. A function computes it from the "before" state (e.g. a fresh access token). */
+  run: string | ((before: MissionState) => string)
   /** Expected exit code of `run` (default 0). */
   exitCode?: number
-  /** `git`: show graph and file states; `terminal`: only the output (default `git`). */
-  view?: 'git' | 'terminal'
+  /** `git`: show graph and file states; `terminal`: only the output; `actions`: the workflow runs on GitHub (default `git`). */
+  view?: 'git' | 'terminal' | 'actions'
+  /** A file of the project to show next to the demo (read from the "before" state), e.g. `Dockerfile`. */
+  showFile?: string
   /** One line under the demo: what to look at. */
   caption?: string
 }
@@ -73,12 +83,33 @@ const MAIN_MOVED: Step[] = [edit('README.md', (t) => `${t}\n## Stations\n\nST01 
 const VENV: Step[] = ['python -m venv .venv', 'source .venv/bin/activate', 'pip install -r requirements.txt']
 const BUGGY_CLEAN = edit('src/clean.py', (t) => t.replace('(value - 32) * 5 / 9', '(value - 32) * 9 / 5'))
 const UNUSED_IMPORT = edit('src/clean.py', (t) => `import os\n${t}`)
+const PRE_COMMIT_CONFIG = edit('.pre-commit-config.yaml', () => 'repos:\n  - repo: https://github.com/astral-sh/ruff-pre-commit\n    rev: v0.8.4\n    hooks:\n      - id: ruff\n      - id: ruff-format\n')
 const BUILT: Step[] = ['docker build -t weather-cleaner .']
 const COMPOSE_FILE: Step = edit('docker-compose.yml', () => 'services:\n  cleaner:\n    build: .\n    volumes:\n      - ./data:/app/data\n')
 const ROBIN_PUSHES: Step = {
   github: { type: 'edit-file', repo: 'ada/weather-cleaner', branch: 'main', path: 'README.md', content: `${README}\n## Stations\n\nST01 to ST03.\n`, message: 'docs: list stations' },
   actor: 'robin',
 }
+
+/** A Dockerfile built into the image `demo`; the instruction under test is visible in the file and in what the image does. */
+const dockerfile = (body: string): Step[] => [edit('Dockerfile', () => `FROM python:3.11-slim\n${body}\n`), 'docker build -t demo .']
+const REQS_LAYER = 'WORKDIR /app\nCOPY requirements.txt .\n'
+const SLEEPER: Step = 'docker run -d --name sleeper python:3.11-slim sleep infinity'
+/** The `registry` start world already holds this token for ada (see demos.ts). */
+const HUB_TOKEN: Step = { hub: { type: 'hub-create-token', name: 'pipeline-token', scope: 'read-write' }, actor: 'ada' }
+/** Logs in with the write token the `registry` start world created (read from the state, never written in the source). */
+const login = (s: MissionState) => `docker login -u ada -p ${s.world.registry.users.ada.tokens.find((t) => t.scope !== 'read')!.value}`
+const HUB_LOGIN: Step[] = [{ command: login }]
+const TAGGED: Step[] = [...BUILT, 'docker tag weather-cleaner ada/weather-cleaner:1.0']
+/** Commits a workflow file; `git push` (the demo's command) then starts a run on GitHub. */
+const workflow = (content: string): Step[] => [edit('.github/workflows/ci.yml', () => content), 'git add .', 'git commit -m "ci: add workflow"']
+const CI_GATE = `${CI_PARALLEL}  gate:\n    needs: [test, lint-and-format]\n    runs-on: ubuntu-latest\n    steps:\n      - name: Everything passed\n        run: echo "checks passed"\n`
+const CI_SECRET = CI_FIRST + '      - name: Show the secret\n        run: echo "token is ${{ secrets.DEMO_TOKEN }}"\n'
+const SECRETS_FOR_PIPELINE: Step[] = [
+  HUB_TOKEN,
+  { github: { type: 'set-secret', repo: 'ada/weather-cleaner', name: 'DOCKERHUB_USERNAME', value: 'ada' }, actor: 'ada' },
+  { github: (st) => ({ type: 'set-secret', repo: 'ada/weather-cleaner', name: 'DOCKERHUB_TOKEN', value: st.world.registry.users.ada.tokens[0].value }), actor: 'ada' },
+]
 
 const git = (summary: string): Pick<CommandDoc, 'chapter'> & { summary: string } => ({ chapter: 'git', summary })
 
@@ -179,7 +210,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     usage: 'git commit --amend [-m "<message>" | --no-edit]',
     ...git('Replaces the last commit with a corrected one: a better message, or a file you forgot.'),
     flags: [
-      { flag: '-m <text>', text: 'new message for the amended commit' },
+      { flag: '-m <text>', text: 'sets the new message for the amended commit' },
       { flag: '--no-edit', text: 'keeps the old message (use after staging a forgotten file)' },
     ],
     notes: ['It rewrites history: only amend commits you have not pushed.'],
@@ -205,7 +236,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     usage: 'git log [--oneline] [--graph] [-- <path>]',
     ...git('Lists the commits that lead to where you are, newest first.'),
     flags: [
-      { flag: '--oneline', text: 'one line per commit' },
+      { flag: '--oneline', text: 'prints one line per commit' },
       { flag: '--graph', text: 'draws the branch structure' },
       { flag: '--all', text: 'includes every branch, not just the current one' },
       { flag: '--stat', text: 'shows changed files per commit' },
@@ -273,6 +304,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: '-a, --all', text: 'also lists remote-tracking branches' },
       { flag: '-r, --remotes', text: 'lists remote-tracking branches only' },
       { flag: '-v, --verbose', text: 'shows the last commit of each branch' },
+      { flag: '-vv', text: 'also shows each branch\'s upstream and how far ahead or behind it is, e.g. [origin/main: ahead 1, behind 2]' },
       { flag: '--show-current', text: 'prints the current branch name' },
       { flag: '--merged, --no-merged', text: 'filters by merged state' },
       { flag: '-u, --set-upstream-to <remote/branch>', text: 'makes the branch track a remote branch' },
@@ -280,6 +312,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     ],
     notes: ['Use descriptive names such as feature/forecast or docs/readme.'],
     demo: { start: 'project', setup: [], run: 'git branch feature/forecast', caption: 'A new label appears on the same commit.' },
+    extraDemos: [{ start: 'published', setup: [...NEW_COMMIT], run: 'git branch -vv', view: 'terminal', title: 'Tracking with branch -vv', caption: 'The [origin/main: ahead 1] part says how far your branch is from its upstream.' }],
   },
   {
     id: 'git-switch',
@@ -367,7 +400,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     ...git('Puts a permanent, human-readable name on a commit, typically a release such as v1.0.'),
     flags: [
       { flag: '-a, --annotate', text: 'creates an annotated tag with a message and author' },
-      { flag: '-m <text>', text: 'tag message (implies -a)' },
+      { flag: '-m <text>', text: 'sets the tag message and makes the tag annotated' },
       { flag: '-d, --delete <name>', text: 'deletes a tag' },
       { flag: '-l, --list', text: 'lists tags' },
       { flag: '-f, --force', text: 'moves an existing tag' },
@@ -474,7 +507,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
   {
     id: 'git-remote',
     group: 'Git: remotes',
-    usage: 'git remote [-v | add | remove | rename | set-url | get-url]',
+    usage: 'git remote [-v | add | remove | rename | set-url | get-url | show]',
     chapter: 'github',
     summary: 'Lists and manages the named links from your repository to copies on GitHub.',
     flags: [
@@ -484,10 +517,11 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: 'rename <old> <new>', text: 'renames a remote' },
       { flag: 'set-url <name> <url>', text: 'changes the URL' },
       { flag: 'get-url <name>', text: 'prints the URL' },
+      { flag: 'show <name>', text: 'asks the server about the remote: its branches and how your local branches relate to them' },
     ],
     notes: ['After forking, add the original as upstream: git remote add upstream <url>.'],
     demo: { start: 'published', setup: [], run: 'git remote -v', view: 'terminal' },
-  },
+      },
   {
     id: 'git-remote-add',
     group: 'Git: remotes',
@@ -497,6 +531,16 @@ export const COMMAND_DOCS: CommandDoc[] = [
     notes: ['Create the GitHub repository empty (no README, no .gitignore), otherwise the histories conflict.', 'For new projects it is easier to create the repo on GitHub first and git clone it.'],
     match: 'git remote add',
     demo: { start: 'connected', setup: [], run: 'git remote add origin git@github.com:ada/weather-cleaner.git && git remote -v', view: 'terminal' },
+  },
+  {
+    id: 'git-remote-show',
+    group: 'Git: remotes',
+    usage: 'git remote show origin',
+    chapter: 'github',
+    summary: 'Contacts the remote and reports its branches (tracked, new or stale), what git pull will merge and where git push will send each branch.',
+    notes: ['It is the only remote command that talks to the server, so it needs access.', 'In the push section, "local out of date" means the server has commits you do not have: fetch or pull first.', 'git branch -vv shows the same ahead and behind counts without asking the server.'],
+    match: 'git remote show',
+    demo: { start: 'published', setup: [...FEATURE, 'git push -u origin feature/forecast', 'git switch main', ROBIN_PUSHES], run: 'git remote show origin', view: 'terminal', caption: 'The server has a commit your main lacks, so the push line says local out of date.' },
   },
   {
     id: 'git-clone',
@@ -587,8 +631,21 @@ export const COMMAND_DOCS: CommandDoc[] = [
     demo: { start: 'project', setup: [], run: 'cd src && pwd', view: 'terminal' },
   },
   { id: 'cat', group: 'Shell', usage: 'cat <file>', summary: 'Prints a file to the terminal.', notes: ['cat .git/HEAD shows which branch HEAD points to.'], demo: { start: 'project', setup: [], run: 'cat .gitignore', view: 'terminal' } },
-  { id: 'mkdir', group: 'Shell', usage: 'mkdir [-p] <folder>', summary: 'Creates a folder.', flags: [{ flag: '-p', text: 'also creates missing parent folders and does not fail if it exists' }] },
-  { id: 'touch', group: 'Shell', usage: 'touch <file>', summary: 'Creates an empty file.' },
+  {
+    id: 'mkdir',
+    group: 'Shell',
+    usage: 'mkdir [-p] <folder>',
+    summary: 'Creates a folder.',
+    flags: [{ flag: '-p', text: 'also creates missing parent folders and does not fail if it exists' }],
+    demo: { start: 'project', setup: [], run: 'mkdir -p reports/2024 && ls reports', view: 'terminal' },
+  },
+  {
+    id: 'touch',
+    group: 'Shell',
+    usage: 'touch <file>',
+    summary: 'Creates an empty file.',
+    demo: { start: 'project', setup: [], run: 'touch notes.txt', caption: 'A new empty file appears as untracked.' },
+  },
   {
     id: 'rm',
     group: 'Shell',
@@ -599,8 +656,15 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: '-f', text: 'no error if the file does not exist' },
     ],
     notes: ['git rm also stops git tracking the file; plain rm leaves that to git add or git commit -a.'],
+    demo: { start: 'project', setup: [], run: 'rm README.md', caption: 'The file is gone from disk; git now sees it as deleted but not yet staged.' },
   },
-  { id: 'mv', group: 'Shell', usage: 'mv <from> <to>', summary: 'Moves or renames a file or folder.' },
+  {
+    id: 'mv',
+    group: 'Shell',
+    usage: 'mv <from> <to>',
+    summary: 'Moves or renames a file or folder.',
+    demo: { start: 'project', setup: [], run: 'mv README.md NOTES.md', caption: 'Git sees a deleted file and a new untracked one until you stage both.' },
+  },
   {
     id: 'echo',
     group: 'Shell',
@@ -610,7 +674,13 @@ export const COMMAND_DOCS: CommandDoc[] = [
     demo: { start: 'project', setup: [], run: 'echo "note" >> README.md && cat README.md', view: 'terminal' },
   },
   { id: 'clear', group: 'Shell', usage: 'clear', summary: 'Clears the terminal screen.' },
-  { id: 'whoami', group: 'Shell', usage: 'whoami', summary: 'Prints the current user name.' },
+  {
+    id: 'whoami',
+    group: 'Shell',
+    usage: 'whoami',
+    summary: 'Prints the current user name.',
+    demo: { start: 'project', setup: [], run: 'whoami', view: 'terminal' },
+  },
   {
     id: 'editor',
     group: 'Shell',
@@ -630,8 +700,8 @@ export const COMMAND_DOCS: CommandDoc[] = [
     chapter: 'github',
     summary: 'Creates a key pair: a private key that stays on your laptop and a public key (.pub) you give to GitHub.',
     flags: [
-      { flag: '-t <type>', text: 'key type, ed25519 is the modern choice' },
-      { flag: '-C <comment>', text: 'label inside the key, usually your email' },
+      { flag: '-t <type>', text: 'chooses the key type (ed25519 is the modern choice)' },
+      { flag: '-C <comment>', text: 'adds a label inside the key, usually your email' },
       { flag: '-f <file>', text: 'where to store the key' },
     ],
     notes: ['Add the public key in GitHub, Settings, SSH keys. Never share the private key.', 'ls ~/.ssh lists existing keys first.'],
@@ -734,7 +804,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     chapter: 'quality',
     summary: 'Finds tests (tests/test_*.py, functions test_*) and runs them. A plain assert is enough; failures show expected versus actual values.',
     flags: [
-      { flag: '-v, --verbose', text: 'one line per test' },
+      { flag: '-v, --verbose', text: 'prints one line per test' },
       { flag: '-q, --quiet', text: 'less output' },
       { flag: '-x, --exitfirst', text: 'stops at the first failure' },
       { flag: '-k <expression>', text: 'runs tests whose name matches, with and / or / not' },
@@ -811,6 +881,8 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: '--all-files, -a', text: 'runs on every tracked Python file' },
     ],
     notes: ['The hooks come from .pre-commit-config.yaml. Install pre-commit with pip first.'],
+    demo: { start: 'quality', setup: [...VENV, 'pip install pre-commit', PRE_COMMIT_CONFIG, 'pre-commit install', UNUSED_IMPORT, 'git add .'], run: 'git commit -m "feat: oops"', view: 'terminal', exitCode: 1, title: 'Blocks a bad commit', caption: 'The hook runs ruff on the staged files; the commit is refused until it passes.' },
+    extraDemos: [{ start: 'quality', setup: [...VENV, 'pip install pre-commit', PRE_COMMIT_CONFIG, UNUSED_IMPORT], run: 'pre-commit run --all-files', view: 'terminal', exitCode: 1, title: 'Run it now' }],
   },
 
   // ---- Docker ----
@@ -844,9 +916,9 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'Creates a container from an image and starts it. Output written inside the container is lost with it unless you mount a volume.',
     flags: [
       { flag: '--rm', text: 'removes the container when it exits' },
-      { flag: '-it', text: 'interactive terminal, e.g. docker run -it image /bin/sh for a shell inside' },
+      { flag: '-it', text: 'opens an interactive terminal, e.g. for a shell inside the container' },
       { flag: '-d, --detach', text: 'runs in the background' },
-      { flag: '-v, --volume <host:container>', text: 'mounts a folder, e.g. -v "$(pwd)/data:/app/data" (add :ro for read-only)' },
+      { flag: '-v, --volume <host:container>', text: 'mounts a folder, e.g. "$(pwd)/data:/app/data" (add :ro for read-only)' },
       { flag: '-p, --publish <host:container>', text: 'publishes a port' },
       { flag: '-e, --env <KEY=value>', text: 'sets an environment variable' },
       { flag: '--name <name>', text: 'names the container' },
@@ -914,6 +986,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: '-u, --user <user>', text: 'user' },
     ],
     notes: ['--detach is not supported here.'],
+    demo: { start: 'docker', setup: [...BUILT, 'docker run -d --name box weather-cleaner sleep infinity'], run: 'docker exec box ls /app', view: 'terminal' },
   },
   {
     id: 'docker-start',
@@ -927,6 +1000,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: '-i, --interactive', text: 'start only: keeps input open' },
       { flag: '-t, --time <s>', text: 'restart only: seconds to wait before killing' },
     ],
+    demo: { start: 'docker', setup: [SLEEPER, 'docker stop sleeper'], run: 'docker start sleeper && docker ps', view: 'terminal' },
   },
   {
     id: 'docker-stop',
@@ -938,6 +1012,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: '-t, --time <s>', text: 'seconds to wait before killing it' },
       { flag: '-s, --signal <name>', text: 'signal to send' },
     ],
+    demo: { start: 'docker', setup: [SLEEPER], run: 'docker stop sleeper && docker ps -a', view: 'terminal', caption: 'Exit code 137: the container was stopped from outside.' },
   },
   {
     id: 'docker-rm',
@@ -950,6 +1025,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: '-v, --volumes', text: 'also removes its anonymous volumes' },
     ],
     notes: ['docker container rm is the same.'],
+    demo: { start: 'docker', setup: [...BUILT, 'docker run --name cleaner weather-cleaner'], run: 'docker rm cleaner && docker ps -a', view: 'terminal' },
   },
   {
     id: 'docker-rmi',
@@ -962,6 +1038,8 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: '--no-prune', text: 'keeps untagged parent layers' },
     ],
     notes: ['Remove the containers first, or use docker system prune.', 'docker image rm is the same.'],
+    demo: { start: 'docker', setup: BUILT, run: 'docker rmi weather-cleaner && docker images', view: 'terminal' },
+    extraDemos: [{ start: 'docker', setup: [...BUILT, 'docker run --name cleaner weather-cleaner'], run: 'docker rmi weather-cleaner', view: 'terminal', exitCode: 1, title: 'Image still in use', caption: 'Even a stopped container keeps its image alive: remove the container first.' }],
   },
   {
     id: 'docker-tag',
@@ -970,6 +1048,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     chapter: 'cicd',
     summary: 'Gives an image an additional name, which is how you prepare it for a registry (Docker Hub needs <username>/<name>).',
     notes: ['latest is the default tag. Use version tags such as 1.0 for releases.'],
+    demo: { start: 'docker', setup: BUILT, run: 'docker tag weather-cleaner ada/weather-cleaner:1.0 && docker images', view: 'terminal', caption: 'One image id, two names.' },
   },
   {
     id: 'docker-login',
@@ -982,6 +1061,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: '-p, --password <token>', text: 'password or access token' },
     ],
     notes: ['--password-stdin needs a pipe, which this simulation does not have. Only Docker Hub is supported.', 'docker logout signs out again.'],
+    demo: { start: 'registry', setup: [], run: login, view: 'terminal' },
   },
   {
     id: 'docker-push',
@@ -991,6 +1071,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'Uploads an image to Docker Hub so others (and servers) can pull it.',
     flags: [{ flag: '-q, --quiet', text: 'prints less' }],
     notes: ['Log in first. --all-tags is not supported.'],
+    demo: { start: 'registry', setup: [...TAGGED, ...HUB_LOGIN], run: 'docker push ada/weather-cleaner:1.0', view: 'terminal' },
   },
   {
     id: 'docker-pull',
@@ -999,6 +1080,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     chapter: 'cicd',
     summary: 'Downloads an image from Docker Hub.',
     flags: [{ flag: '-q, --quiet', text: 'prints less' }],
+    demo: { start: 'registry', setup: [...TAGGED, ...HUB_LOGIN, 'docker push ada/weather-cleaner:1.0', 'docker rmi ada/weather-cleaner:1.0 weather-cleaner'], run: 'docker pull ada/weather-cleaner:1.0', view: 'terminal' },
   },
   {
     id: 'docker-inspect',
@@ -1009,6 +1091,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     match: 'docker inspect',
     flags: [{ flag: 'history --no-trunc, -q, -H', text: 'full commands, ids only, human-readable sizes' }],
     notes: ['inspect --format is not supported; the full JSON is shown.'],
+    demo: { start: 'docker', setup: BUILT, run: 'docker inspect weather-cleaner', view: 'terminal' },
   },
   {
     id: 'docker-history',
@@ -1032,6 +1115,8 @@ export const COMMAND_DOCS: CommandDoc[] = [
       { flag: '--volumes', text: 'also removes unused volumes' },
     ],
     notes: ['docker container prune, image prune, builder prune and volume prune clean one kind each. docker system df shows disk usage.'],
+    demo: { start: 'docker', setup: [...BUILT, 'docker run weather-cleaner'], run: 'docker system prune -f', view: 'terminal', caption: 'The stopped container goes; the tagged image stays because it is not dangling.' },
+    extraDemos: [{ start: 'docker', setup: [...BUILT, 'docker run weather-cleaner'], run: 'docker system prune -a -f', view: 'terminal', title: 'With -a' }],
   },
   {
     id: 'docker-volume',
@@ -1040,6 +1125,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     chapter: 'docker',
     summary: 'Manages named volumes: storage that outlives containers.',
     match: 'docker volume',
+    demo: { start: 'docker', setup: [], run: 'docker volume create weather-data && docker volume ls', view: 'terminal' },
   },
   {
     id: 'docker-other',
@@ -1099,8 +1185,17 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'Starts a build stage from a base image, e.g. python:3.11-slim. Every Dockerfile starts here.',
     notes: ['Several FROM lines make a multi-stage build: build in a fat stage, copy only the result into a slim one.'],
     match: 'FROM',
+    demo: { start: 'docker', setup: dockerfile('CMD ["python", "--version"]'), run: 'docker history demo', view: 'terminal', showFile: 'Dockerfile', caption: 'The base image arrives as the first layer(s); everything after is stacked on top.' },
   },
-  { id: 'dockerfile-workdir', group: 'Dockerfile', usage: 'WORKDIR <folder>', chapter: 'docker', summary: 'Sets the working folder inside the image for the following instructions and for the running container.', match: 'WORKDIR' },
+  {
+    id: 'dockerfile-workdir',
+    group: 'Dockerfile',
+    usage: 'WORKDIR <folder>',
+    chapter: 'docker',
+    summary: 'Sets the working folder inside the image for the following instructions and for the running container.',
+    match: 'WORKDIR',
+    demo: { start: 'docker', setup: dockerfile('WORKDIR /app\nCMD ["pwd"]'), run: 'docker run --rm demo', view: 'terminal', showFile: 'Dockerfile', caption: 'The container starts in /app.' },
+  },
   {
     id: 'dockerfile-copy',
     group: 'Dockerfile',
@@ -1109,8 +1204,17 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'Copies files from the build context into the image. The cache key includes the copied content.',
     notes: ['Copy requirements.txt first, install, then copy the code: the slow layer stays cached.', 'Copy only the folders you need, or list the rest in .dockerignore (keep .env out of images).', '--from=<stage> copies from an earlier stage.'],
     match: 'COPY',
+    demo: { start: 'docker', setup: dockerfile(REQS_LAYER + 'CMD ["ls"]'), run: 'docker run --rm demo', view: 'terminal', showFile: 'Dockerfile', caption: 'Only the copied file is inside /app.' },
   },
-  { id: 'dockerfile-add', group: 'Dockerfile', usage: 'ADD <source> <target>', chapter: 'docker', summary: 'Like COPY. Prefer COPY unless you need ADD\'s extras.', match: 'ADD' },
+  {
+    id: 'dockerfile-add',
+    group: 'Dockerfile',
+    usage: 'ADD <source> <target>',
+    chapter: 'docker',
+    summary: 'Like COPY. Prefer COPY unless you need ADD\'s extras.',
+    match: 'ADD',
+    demo: { start: 'docker', setup: dockerfile('WORKDIR /app\nADD requirements.txt .\nCMD ["ls"]'), run: 'docker run --rm demo', view: 'terminal', showFile: 'Dockerfile', caption: 'ADD copies a plain file just like COPY.' },
+  },
   {
     id: 'dockerfile-run',
     group: 'Dockerfile',
@@ -1119,6 +1223,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'Runs a command while building the image, e.g. RUN pip install --no-cache-dir -r requirements.txt. The result becomes a layer.',
     notes: ['A failing command (such as a pip typo) fails the whole build.'],
     match: 'RUN',
+    demo: { start: 'docker', setup: dockerfile(REQS_LAYER + 'RUN pip install --no-cache-dir -r requirements.txt\nCMD ["pip", "list"]'), run: 'docker history demo', view: 'terminal', showFile: 'Dockerfile', caption: 'The RUN layer is the big one: it holds the installed packages.' },
   },
   {
     id: 'dockerfile-cmd',
@@ -1128,11 +1233,37 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'The default command when a container starts. It can be replaced by arguments after the image name in docker run.',
     notes: ['Use the JSON list form.'],
     match: 'CMD',
+    demo: { start: 'docker', setup: dockerfile('CMD ["python", "--version"]'), run: 'docker run --rm demo', view: 'terminal', showFile: 'Dockerfile' },
+    extraDemos: [{ start: 'docker', setup: dockerfile('CMD ["python", "--version"]'), run: 'docker run --rm demo python -c "print(1 + 1)"', view: 'terminal', showFile: 'Dockerfile', title: 'Replaced by docker run', caption: 'Arguments after the image name replace CMD.' }],
   },
-  { id: 'dockerfile-entrypoint', group: 'Dockerfile', usage: 'ENTRYPOINT ["<program>"]', chapter: 'docker', summary: 'The fixed program of the container. CMD or docker run arguments are passed to it.', match: 'ENTRYPOINT' },
-  { id: 'dockerfile-env', group: 'Dockerfile', usage: 'ENV <KEY>=<value>', chapter: 'docker', summary: 'Sets an environment variable in the image and in containers.', match: 'ENV' },
+  {
+    id: 'dockerfile-entrypoint',
+    group: 'Dockerfile',
+    usage: 'ENTRYPOINT ["<program>"]',
+    chapter: 'docker',
+    summary: 'The fixed program of the container. CMD or docker run arguments are passed to it.',
+    match: 'ENTRYPOINT',
+    demo: { start: 'docker', setup: dockerfile('ENTRYPOINT ["echo", "weather"]\nCMD ["cleaned"]'), run: 'docker run --rm demo', view: 'terminal', showFile: 'Dockerfile', caption: 'ENTRYPOINT stays; CMD is its default argument.' },
+  },
+  {
+    id: 'dockerfile-env',
+    group: 'Dockerfile',
+    usage: 'ENV <KEY>=<value>',
+    chapter: 'docker',
+    summary: 'Sets an environment variable in the image and in containers.',
+    match: 'ENV',
+    demo: { start: 'docker', setup: dockerfile('ENV STATION=ST01\nCMD ["python", "--version"]'), run: 'docker inspect demo', view: 'terminal', showFile: 'Dockerfile', caption: 'STATION=ST01 appears under Config, Env.' },
+  },
   { id: 'dockerfile-arg', group: 'Dockerfile', usage: 'ARG <name>[=<default>]', chapter: 'docker', summary: 'Declares a build-time variable that docker build --build-arg can set.', match: 'ARG' },
-  { id: 'dockerfile-expose', group: 'Dockerfile', usage: 'EXPOSE <port>', chapter: 'docker', summary: 'Documents which port the app listens on. It does not publish it: use docker run -p.', match: 'EXPOSE' },
+  {
+    id: 'dockerfile-expose',
+    group: 'Dockerfile',
+    usage: 'EXPOSE <port>',
+    chapter: 'docker',
+    summary: 'Documents which port the app listens on. It does not publish it: use docker run -p.',
+    match: 'EXPOSE',
+    demo: { start: 'docker', setup: dockerfile('EXPOSE 8080\nCMD ["python", "--version"]'), run: 'docker inspect demo', view: 'terminal', showFile: 'Dockerfile', caption: '8080/tcp is listed under ExposedPorts; nothing is published until docker run -p.' },
+  },
   { id: 'dockerfile-user', group: 'Dockerfile', usage: 'USER <name>', chapter: 'docker', summary: 'Runs the following instructions and the container as this user instead of root.', match: 'USER' },
   { id: 'dockerfile-label', group: 'Dockerfile', usage: 'LABEL <key>=<value>', chapter: 'docker', summary: 'Adds metadata to the image.', notes: ['MAINTAINER is accepted too but deprecated.', 'HEALTHCHECK, ONBUILD, VOLUME, SHELL and STOPSIGNAL are not simulated.'], match: 'LABEL' },
 
@@ -1145,6 +1276,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'name is the display name. on lists the triggers: push, pull_request (a PR is opened or updated, so changes are checked before merging) and workflow_dispatch (a manual run).',
     notes: ['The file must live in .github/workflows/*.yml.', 'YAML indentation errors are reported before anything runs.', 'Tag pushes, types filters and reusable workflows are not supported here and say so.'],
     match: 'name:',
+    demo: { start: 'publishedQuality', setup: workflow(CI_FIRST), run: 'git push', view: 'actions', showFile: '.github/workflows/ci.yml', caption: 'The push to main matches on: push, so GitHub starts a run.' },
   },
   {
     id: 'yaml-filters',
@@ -1154,6 +1286,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'branches and paths limit when a trigger fires. ** matches any file or subfolder.',
     notes: ['A README-only push does not run a workflow whose paths filter lists only code folders.'],
     match: 'paths:',
+    demo: { start: 'publishedQuality', setup: [...workflow(CI_FIRST), 'git push', edit('README.md', (t) => `${t}\\nMore words.\\n`), 'git add README.md', 'git commit -m "docs: tweak readme"'], run: 'git push', view: 'actions', showFile: '.github/workflows/ci.yml', caption: 'Still one run: README.md is not in paths, so this push starts nothing.' },
   },
   {
     id: 'yaml-jobs',
@@ -1163,6 +1296,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'A workflow has jobs; each runs on a fresh virtual machine (runs-on). Jobs without needs run in parallel.',
     notes: ['Only ubuntu-latest is supported. timeout-minutes is accepted but not enforced.', 'matrix is not supported.'],
     match: 'jobs:',
+    demo: { start: 'publishedQuality', setup: workflow(CI_PARALLEL), run: 'git push', view: 'actions', showFile: '.github/workflows/ci.yml', caption: 'Two jobs without needs run side by side.' },
   },
   {
     id: 'yaml-needs',
@@ -1172,6 +1306,8 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'needs makes a job wait for others and run only if they all succeed: the quality gate. if skips a job unless the condition holds.',
     notes: ['Conditions can use github.ref and github.event_name.', 'Skipped jobs are drawn greyed out with the reason.'],
     match: 'needs:',
+    demo: { start: 'publishedQuality', setup: workflow(CI_GATE), run: 'git push', view: 'actions', showFile: '.github/workflows/ci.yml', caption: 'gate starts only after both jobs succeeded.' },
+    extraDemos: [{ start: 'publishedQuality', setup: [BUGGY_CLEAN, ...workflow(CI_GATE)], run: 'git push', view: 'actions', showFile: '.github/workflows/ci.yml', title: 'A job fails', caption: 'test fails, so gate is skipped.' }],
   },
   {
     id: 'yaml-steps',
@@ -1181,6 +1317,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'A job runs its steps in order. A step has a name and either run (shell commands, | for several lines) or uses (a reusable action).',
     notes: ['A red cross shows which step failed; the log shows why.', 'env sets environment variables for a workflow, job or step.'],
     match: 'steps:',
+    demo: { start: 'publishedQuality', setup: [BUGGY_CLEAN, ...workflow(CI_FIRST)], run: 'git push', view: 'actions', showFile: '.github/workflows/ci.yml', caption: 'Steps run top to bottom; the first failure stops the job and marks the step.' },
   },
   {
     id: 'yaml-uses',
@@ -1190,6 +1327,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'Runs a reusable action pinned to a version. checkout downloads the repository onto the runner and comes first; setup-python installs Python; with passes inputs.',
     notes: ['Known actions: actions/checkout, actions/setup-python, actions/cache, docker/login-action, docker/setup-buildx-action, docker/build-push-action.'],
     match: 'uses:',
+    demo: { start: 'publishedQuality', setup: workflow(CI_FIRST), run: 'git push', view: 'actions', showFile: '.github/workflows/ci.yml', caption: 'The first steps are reusable actions (uses); the later ones are shell commands (run).' },
   },
   {
     id: 'yaml-secrets',
@@ -1199,6 +1337,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     summary: 'Reads a secret stored in the repository settings. Never write passwords into code or workflows; secret values are masked as *** in logs.',
     notes: ['Create the secret in GitHub: Settings, Secrets and variables, Actions, New repository secret. A hard-coded credential in ci.yml is flagged as a security problem.'],
     match: 'secrets',
+    demo: { start: 'publishedQuality', setup: [{ github: { type: 'set-secret', repo: 'ada/weather-cleaner', name: 'DEMO_TOKEN', value: 'hunter2-demo' }, actor: 'ada' }, ...workflow(CI_SECRET)], run: 'git push', view: 'actions', showFile: '.github/workflows/ci.yml', caption: 'The secret value is masked as *** in the log.' },
   },
   {
     id: 'yaml-docker-actions',
@@ -1207,6 +1346,7 @@ export const COMMAND_DOCS: CommandDoc[] = [
     chapter: 'cicd',
     summary: 'Logs in to Docker Hub with your secrets, then builds the image and pushes it. Put it in a job that needs the tests and lint jobs.',
     match: 'docker/build-push-action',
+    demo: { start: 'pipeline', setup: [...SECRETS_FOR_PIPELINE, edit('Dockerfile', () => DOCKERFILE), edit('.dockerignore', () => DOCKERIGNORE), ...workflow(CI_PIPELINE)], run: 'git push', view: 'actions', showFile: '.github/workflows/ci.yml', caption: 'build-and-push logs in to Docker Hub and pushes ada/weather-cleaner:latest.' },
   },
 ]
 
@@ -1298,9 +1438,9 @@ export function findCommandDoc(line: string): CommandDoc | undefined {
 const spellingsOf = (flag: string) => flag.split(/\s*[,/]\s*/).map((part) => part.trim().split(/[\s=<]/)[0])
 
 /** Flags used in a typed command that the entry explains, in the order they were typed. */
-function usedFlags(doc: CommandDoc, tokens: string[]): { flag: string; text: string }[] {
+function usedFlags(doc: CommandDoc, tokens: string[]): { flag: string; text: string; spellings: string[] }[] {
   const lookup = (spelling: string) => doc.flags?.find((f) => spellingsOf(f.flag).includes(spelling))
-  const out: { flag: string; text: string }[] = []
+  const out: { flag: string; text: string; spellings: string[] }[] = []
   for (const token of tokens.slice(1)) {
     if (!isFlag(token)) continue
     const name = token.split('=')[0]
@@ -1308,19 +1448,36 @@ function usedFlags(doc: CommandDoc, tokens: string[]): { flag: string; text: str
     const names = lookup(name) || !/^-[a-zA-Z]+$/.test(name) ? [name] : [...name.slice(1)].map((c) => `-${c}`)
     for (const n of names) {
       const hit = lookup(n)
-      if (hit && !out.some((o) => o.flag === n)) out.push({ flag: n, text: hit.text })
+      if (hit && !out.some((o) => o.flag === n)) out.push({ flag: n, text: hit.text, spellings: spellingsOf(hit.flag) })
     }
   }
   return out
 }
 
-/** One sentence for a presenter: what this concrete line does, naming the flags it uses. */
+const MAX_NARRATION = 220
+
+/** True if `text` names the flag as a word of its own (`--staged`, not `--staged-only`). */
+const mentions = (text: string, flag: string) => new RegExp(`(^|[^\\w-])${flag.replace(/[-]/g, '\\-')}(?![\\w-])`).test(text)
+
+/** Flag texts that are verb phrases ("stages every file") read as "-a stages every file"; noun phrases need "means". */
+const clause = (flag: string, text: string) => {
+  const t = text.replace(/\.$/, '').replace(/^./, (ch) => ch.toLowerCase())
+  return /^(also )?[a-z]+s\b/.test(t) && !/^(is|has|does)\b/.test(t) ? `${flag} ${t}` : `${flag} means ${t}`
+}
+
+/**
+ * One sentence for a presenter: what this concrete line does, then what the flags it uses do.
+ * A flag the summary already names is not explained again, and the sentence stays short enough to read aloud.
+ */
 export function narrate(line: string): string | undefined {
   const doc = findCommandDoc(line)
   if (!doc) return undefined
   const base = doc.summary.replace(/\.$/, '')
-  const flags = usedFlags(doc, words(firstCommand(line)))
+  const flags = usedFlags(doc, words(firstCommand(line))).filter((f) => !f.spellings.some((sp) => mentions(base, sp) || mentions(base, f.flag)))
   if (!flags.length) return `${base}.`
-  const used = flags.map((f) => `${f.flag}: ${f.text.replace(/^./, (c) => c.toLowerCase())}`).join('; ')
-  return `${base} (${used}).`
+  const compose = (items: string[]) => `${base}. Here, ${items.length > 1 ? items.length === 2 ? `${items[0]} and ${items[1]}` : `${items.slice(0, -1).join('; ')}; and ${items[items.length - 1]}` : items[0]}.`
+  let items = flags.map((f) => clause(f.flag, f.text))
+  if (compose(items).length > MAX_NARRATION) items = flags.map((f) => clause(f.flag, f.text.replace(/\s*\([^)]*\)/g, '')))
+  while (items.length > 1 && compose(items).length > MAX_NARRATION) items = items.slice(0, -1)
+  return compose(items).length > MAX_NARRATION ? `${base}.` : compose(items)
 }

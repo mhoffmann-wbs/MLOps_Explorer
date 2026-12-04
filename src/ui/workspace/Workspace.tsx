@@ -15,6 +15,7 @@ import { PresenterBar } from '../present/PresenterBar'
 import type { Step } from '../../sim/missions/types'
 import { CommitCoach } from './CommitCoach'
 import { MissionPanel } from './MissionPanel'
+import { SLOTS, usePanelLayout, type Slot } from './panelLayout'
 import { templateSelection } from './suggestions'
 import { Terminal, type Draft } from './Terminal'
 import { ThreeTrees } from './ThreeTrees'
@@ -71,6 +72,8 @@ export function Workspace({ missionId, initialView = 'laptop', present = false }
   const [view, setView] = useState<View>(initialView === 'actions' ? 'github' : initialView)
   // Presenter mode can blow one panel up to (almost) full screen.
   const [focus, setFocus] = useState<Panel | null>(null)
+  const panels = usePanelLayout()
+  const [dragging, setDragging] = useState<Slot | null>(null)
   const [ghPage, setGhPage] = useState<GhPage>(() => {
     // The top-level Actions tab opens the Actions tab of the student's own repository (or the GitHub home if there is none yet).
     const mine = initialView === 'actions' ? Object.values(world.github.repos).find((r) => r.owner === ws.actor) : undefined
@@ -114,12 +117,45 @@ export function Workspace({ missionId, initialView = 'laptop', present = false }
     }
   }
   const cls = (panel: Panel) => (focus === panel ? ' focused' : '')
-  const enlarge = (panel: Panel) =>
-    present && (
-      <button className="enlarge-btn" onClick={() => setFocus(focus === panel ? null : panel)} title={focus === panel ? 'Back (Esc)' : 'Enlarge this panel'}>
-        {focus === panel ? '✕' : '⤢'}
-      </button>
-    )
+  const isSlot = (panel: Panel): panel is Slot => (SLOTS as readonly string[]).includes(panel)
+  // Laptop-view panels can be dragged onto each other to swap places.
+  const placed = (panel: Panel) =>
+    view === 'laptop' && isSlot(panel)
+      ? {
+          style: { gridArea: panels.layout[panel] },
+          onDragOver: (e: React.DragEvent) => dragging && e.preventDefault(),
+          onDrop: (e: React.DragEvent) => {
+            e.preventDefault()
+            if (dragging) panels.swap(dragging, panel)
+            setDragging(null)
+          },
+        }
+      : {}
+  const controls = (panel: Panel) => (
+    <div className="panel-controls">
+      {view === 'laptop' && isSlot(panel) && (
+        <button
+          className="panel-btn grip"
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.effectAllowed = 'move'
+            setDragging(panel)
+          }}
+          onDragEnd={() => setDragging(null)}
+          onClick={() => panels.cycle(panel)}
+          title="Drag onto another panel to swap them (or click to move it to the next place)"
+          aria-label="Move this panel"
+        >
+          ⠿
+        </button>
+      )}
+      {present && (
+        <button className="panel-btn" onClick={() => setFocus(focus === panel ? null : panel)} title={focus === panel ? 'Back (Esc)' : 'Enlarge this panel'}>
+          {focus === panel ? '✕' : '⤢'}
+        </button>
+      )}
+    </div>
+  )
 
   return (
     <div className="workspace">
@@ -178,6 +214,11 @@ export function Workspace({ missionId, initialView = 'laptop', present = false }
             </button>
           </div>
           <CommitCoach snap={ws.snap} world={world} />
+          {view === 'laptop' && !panels.isDefault && (
+            <button className="link-btn reset-layout" onClick={panels.reset}>
+              Reset panel layout
+            </button>
+          )}
           {toasts.length > 0 && (
             <div className="toasts">
               {toasts.map((n, i) => (
@@ -197,7 +238,7 @@ export function Workspace({ missionId, initialView = 'laptop', present = false }
 
         {view === 'map' && (
           <section className={'card ws-github ws-map' + cls('main')}>
-            {enlarge('main')}
+            {controls('main')}
             <FlowMap packets={packets} nonce={session.cursor * 100000 + session.snapshots.length} compact={!present} />
             <p className="muted ws-map-note">Each command sends packets along the paths it uses. Rewind with the time machine to replay a step.</p>
           </section>
@@ -205,11 +246,18 @@ export function Workspace({ missionId, initialView = 'laptop', present = false }
 
         {view === 'github' && (
           <section className={'card ws-github' + cls('main')}>
-            {enlarge('main')}
+            {controls('main')}
+            {ws.viewAs !== ws.actor && (
+              <p className="hat-banner">
+                👀 Viewing GitHub as <b>@{ws.viewAs}</b> (read-only). <button className="link-btn" onClick={() => ws.setHat(ws.actor)}>Back to @{ws.actor}</button>
+              </p>
+            )}
             <GitHubView
               world={world}
-              actor={ws.actor}
-              setActor={ws.mode.kind === 'sandbox' ? ws.setActor : undefined}
+              actor={ws.viewAs}
+              setActor={ws.hats === null ? ws.setActor : ws.hats.length ? ws.setHat : undefined}
+              hats={ws.hats ?? undefined}
+              hatsNote={ws.hats?.length ? "See GitHub through a teammate's eyes (read-only: a scripted bot plays them)" : undefined}
               act={ws.github}
               page={ghPage}
               setPage={setGhPage}
@@ -220,22 +268,22 @@ export function Workspace({ missionId, initialView = 'laptop', present = false }
 
         {view === 'docker' && (
           <section className={'card ws-github' + cls('main')}>
-            {enlarge('main')}
+            {controls('main')}
             <DockerView world={world} machineId={machineId} type={type} />
           </section>
         )}
 
         {view === 'registry' && (
           <section className={'card ws-github' + cls('main')}>
-            {enlarge('main')}
+            {controls('main')}
             <RegistryView world={world} actor={ws.actor} act={ws.hub} type={type} page={hubPage} setPage={setHubPage} />
           </section>
         )}
 
         {view === 'laptop' && (
           <>
-            <section className={'card ws-graph' + cls('graph')}>
-              {enlarge('graph')}
+            <section className={'card ws-graph' + cls('graph') + (dragging && dragging !== 'graph' ? ' drop-target' : '')} {...placed('graph')}>
+              {controls('graph')}
               <h2 className="card-title">
                 Commit graph
                 {repo && <span className="muted"> · {repo.head.type === 'branch' ? `on ${repo.head.name}` : 'detached HEAD'}</span>}
@@ -243,16 +291,16 @@ export function Workspace({ missionId, initialView = 'laptop', present = false }
               <CommitGraph repo={repo} type={type} />
             </section>
 
-            <section className={'card ws-trees' + cls('trees')}>
-              {enlarge('trees')}
+            <section className={'card ws-trees' + cls('trees') + (dragging && dragging !== 'trees' ? ' drop-target' : '')} {...placed('trees')}>
+              {controls('trees')}
               <h2 className="card-title">The three trees</h2>
               <ThreeTrees machine={machine} repo={repo} type={type} open={setOpenPath} />
             </section>
           </>
         )}
 
-        <section className={'card ws-terminal' + cls('terminal')}>
-          {enlarge('terminal')}
+        <section className={'card ws-terminal' + cls('terminal') + (dragging && dragging !== 'terminal' ? ' drop-target' : '')} {...placed('terminal')}>
+          {controls('terminal')}
           <Terminal
             machine={machine}
             snapshots={visible}
@@ -268,8 +316,8 @@ export function Workspace({ missionId, initialView = 'laptop', present = false }
         </section>
 
         {view === 'laptop' && (
-          <section className={'card ws-files' + cls('files')}>
-            {enlarge('files')}
+          <section className={'card ws-files' + cls('files') + (dragging && dragging !== 'files' ? ' drop-target' : '')} {...placed('files')}>
+            {controls('files')}
             <FileExplorer
               machine={machine}
               root={root}

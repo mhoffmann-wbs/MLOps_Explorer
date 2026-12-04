@@ -307,6 +307,8 @@
 }
 .gh-clone-wrap {
   position: relative;
+  display: flex;
+  gap: 6px;
   margin-left: auto;
 }
 .gh-clone {
@@ -818,4 +820,106 @@ tr:hover .add-comment,
   .gh-actions-side { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
   .gh-run-row { flex-wrap: wrap; }
   .gh-run-time { text-align: left; }
+}
+
+/* ---- web editor ---- */
+.gh-editor .gh-file-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.gh-spacer {
+  flex: 1;
+}
+.gh-path {
+  flex: 1;
+  min-width: 160px;
+  font-family: var(--mono);
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+.gh-textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 320px;
+  padding: 10px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.gh-file-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.gh-modal-back {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.45);
+}
+.gh-modal {
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.gh-modal h3 {
+  margin: 0;
+}
+.gh-modal label:not(.gh-check) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.gh-modal input:not([type='radio']),
+.gh-modal textarea {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.gh-indent {
+  margin-left: 24px;
+}
+.gh-indent input {
+  flex: 1;
+}
+.gh-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.gh-add-wrap {
+  position: relative;
+}
+.gh-add-wrap .gh-clone {
+  right: auto;
+  left: 0;
 }

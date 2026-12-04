@@ -284,11 +284,11 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 
 ## Milestones
 
-### M1: Scaffold & repo hygiene
+### M1: Scaffold & repo hygiene ✅
 - Vite + React + TS, oxlint, Vitest (copy the RAG Explorer setup and versions), theme tokens (light/dark), app shell with routing between Overview / Workspace / GitHub / Actions / Docker / Cheat sheet.
 - `.gitignore`, GitHub Pages deploy workflow, README.
 
-### M2: Git engine (`src/sim/git/`)
+### M2: Git engine (`src/sim/git/`) ✅
 - `types.ts` (`World`, machines, repo objects, refs, index, reflog, stash, events, `CommandResult`).
 - Command-line tokenizer (quotes, `--flag=value`, `-am`), dispatcher, deterministic hashes and clock.
 - Line diff (Myers) + 3-way merge with conflict markers.
@@ -296,37 +296,46 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 - Vitest per command + the Ch. 1 mission reference solutions.
 - Done beyond the original scope: shell built-ins (`cd`, `ls`, `cat`, `mkdir`, `touch`, `rm`, `mv`, `echo` with `>`/`>>`, `&&`/`||`/`;`), a read-only virtual `.git` folder, and the engine side of Ch. 1 missions (`src/sim/missions/`: start states, goals, reference solutions). M3 adds their story text and hints.
 
-### M3: Workspace UI
+### M3: Workspace UI ✅
 - Terminal (history, tab-completion of commands/branches/files, clickable suggestions), button panel that types commands, commit graph (lanes, animated transitions), three-trees view, file explorer + CodeMirror editor + conflict resolver, machine switcher.
 - Mission panel + Ch. 1 missions playable. Sandbox + time machine + localStorage persistence.
 - Done as planned, except the machine switcher: it arrives with M4, when there is a second machine (a teammate's laptop).
 
-### M4: GitHub simulation
+### M4: GitHub simulation ✅
 - Remotes, clone/fetch/pull (strategies)/push (rejections, `-u`, delete branch), SSH key state, forks + `upstream`.
 - GitHub look-alike UI: repo, branches, compare banner, PRs (conversation, commits, files changed, line comments, reviews, merge methods, close), branch protection, secrets settings.
 - Bot framework (event-driven scripts) + Ch. 2 missions with tests.
-- Done. Notes: the GitHub "browser" lives inside the workspace (💻 Laptop / 🌐 GitHub switch; the top-level GitHub tab opens that view). Teammates are bots (Robin, Kai, Noor), so "switching hats" is only offered in the sandbox (act as any user). Not built: `git branch -vv`, `git remote show`, editing files in the GitHub UI (the engine action exists and bots use it), PR checks (M6).
+- Done. Notes: the GitHub "browser" lives inside the workspace (💻 Laptop / 🌐 GitHub switch; the top-level GitHub tab opens that view). Teammates are bots (Robin, Kai, Noor), so in missions "switching hats" is read-only (`Mission.hats`: view GitHub as Kai or Noor); the sandbox can act as any user. PR checks came with M6. Added after M8: `git branch -vv`, `git remote show`, and editing files on github.com (edit, create, delete; commit to the branch or to a new branch + pull request; branch protection enforced).
 
-### M5: Tools (`src/sim/tools/`)
+### M5: Tools (`src/sim/tools/`) ✅
 - python/pip/conda simulators, ruff (lint + format), pytest (discovery, behaviour checks, markers, coverage) as described in "Tool simulation"; pre-commit hook.
 - Ch. 3 missions with tests.
 - Done; see "Tool simulation" above for what was built (a Python interpreter instead of variant matching).
 
-### M6: GitHub Actions
+### M6: GitHub Actions ✅
 - `ci.yml` parser (with `yaml` error locations), trigger/paths matching, `needs` DAG, runner step executors reusing M5 tools, secrets masking, deterministic logs/durations.
 - Actions UI (run list, job graph, logs), PR checks + branch protection integration. Ch. 4 missions with tests.
 - Done. Notes: runs execute synchronously when triggered (push, merge, PR opened/updated, `run-workflow`) on an ephemeral runner machine through the real `exec()`, so `pip`, `pytest` and `ruff` evaluate the pushed files; the UI replays fresh runs as queued → in progress → done. `src/sim/ci/uses.ts` is the actions catalogue: the `docker/*` actions are stubs that M7 replaces. Not supported: `matrix`, step outputs / `needs.*` contexts, tag pushes, `types` filters, reusable workflows, enforced `timeout-minutes`; each says so in the run's problems.
 
-### M7: Docker
+### M7: Docker ✅
 - Dockerfile parser, build context + `.dockerignore`, layer cache keys, multi-stage, image sizes, containers/volumes/`-it` shell, compose subset, registry + `docker login/push/pull`, `docker/build-push-action` integration in CI.
 - Docker UI. Ch. 5 + Ch. 6 missions with tests.
 - Done. Notes: builds run each instruction on a build machine through the real `exec()` (so `pip install` failures fail the build); layers are file + package diffs, cache keys chain parent + instruction + copied content; containers run on their own `fs` machine with bind mounts synced back to the host; `docker run -it … sh` attaches the terminal (`Machine.attached`). The registry is a Docker Hub look-alike (`World.registry`, website actions in `src/sim/docker/hub.ts`, a `hub` step type next to `github`); CI's `docker/*` actions build on the runner and carry registry changes back into the world. Missions can use `{ command: (s) => string }` steps for commands that depend on state (a fresh token). Not supported (each says so): `--password-stdin` and pipes, `--mount`/`--network`/`--env-file`, `docker network/cp/commit/save`, registries other than Docker Hub, compose beyond up/down/ps/logs/build/start/stop/run.
 
-### M8: Overview map, content & presenter
+### M8: Overview map, content & presenter ✅
 - Landing flow chart with animated packets driven by events, node inspectors, chapter progress.
 - Explanations for every node and command in `src/content/`, cheat sheet with mini animations, quizzes, conventional-commits coach.
 - Step-by-Step presenter mode (◀ ▶ / arrow keys, narration, large type), responsive polish, README.
 - Done. Notes: the map (`src/content/map.ts`: nodes, edges, inspector text, tour) is hand-made SVG; `src/ui/overview/packets.ts` turns a step's events into packets (a workflow run fans out into its jobs, coloured by result), on the overview ("Play the journey") and in the workspace's 🗺 Map view. The cheat sheet (`src/content/commands.ts`) covers every git subcommand and shell built-in (a test enforces it), docker/compose, the Python tools, Dockerfile instructions and `ci.yml` keys; its examples run in the engine (`src/content/demos.ts`). Quizzes (`src/content/quizzes.ts`) appear in the map inspector and after a mission is solved; `predict` scenarios are replayed in a test to check the answer key. The commit coach (`src/content/commitCoach.ts`) never flags the missions' own commits (tested). Presenter mode zooms the app 1.25×; in a mission ▶ plays the next reference-solution step through the session (so the terminal shows it) and narrates it with `narrate()` from the cheat sheet, ◀ rewinds the time machine; in the sandbox ◀ ▶ walk the time machine; on the overview they run the guided tour.
+
+## Still open
+
+Everything in the plan is built; the "Still open" list after M8 has been worked through (quiz checkpoints during missions, draggable workspace panels, read-only hats, the GitHub web editor, `git branch -vv` / `git remote show`, cheat-sheet examples, presenter narration, lazy-loaded routes, phone layout, deploy). What remains:
+
+- **Deliberately without an example** in the cheat sheet: `clear`, and the Dockerfile instructions `ARG`, `USER` and `LABEL` (the simulation shows no effect for them, and faking one would be dishonest).
+- **GitHub web editor**: users without write access cannot "fork and propose changes" from the editor (the buttons explain why); the editor is a plain textarea.
+- **Verification**: there are still no UI tests in the repository by design. Every mission's reference solution was played through the real UI in a browser (presenter ▶) with all goals ticking and no console errors.
+- **Out of scope on purpose** (each says "not supported in this simulation"): see the notes under M6 and M7.
 
 ## Working agreements
 - Commit at the end of each milestone (or meaningful sub-step).

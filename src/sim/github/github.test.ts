@@ -154,6 +154,21 @@ describe('working with a teammate', () => {
   })
 })
 
+describe('editing files on github.com', () => {
+  it('refuses direct commits to a protected branch but allows a new branch', () => {
+    const s = published()
+    gh(s, 'ada', { type: 'protect-branch', repo: 'ada/weather-cleaner', branch: 'main', rules: { requirePullRequest: true, requiredApprovals: 0, requireChecks: false } })
+    const edit = { type: 'edit-file' as const, repo: 'ada/weather-cleaner', path: 'README.md', content: 'hi\n', message: 'Update README.md' }
+    expect(applyGithub(s.world, 'ada', { ...edit, branch: 'main' }).error).toContain('pull request')
+    expect(applyGithub(s.world, 'ada', { ...edit, branch: 'ada-patch-1', from: 'main' }).error).toBeUndefined()
+  })
+
+  it('refuses users without write access', () => {
+    const s = published()
+    expect(applyGithub(s.world, 'kai', { type: 'edit-file', repo: 'ada/weather-cleaner', branch: 'main', path: 'a.txt', content: 'x', message: 'm' }).error).toContain('write access')
+  })
+})
+
 describe('forks and pull requests', () => {
   /** Kai owns kai/weather-cleaner; Ada forked it and cloned her fork. */
   function forked(): Session {
@@ -219,5 +234,48 @@ describe('forks and pull requests', () => {
     expect(tip.parents).toHaveLength(1)
     s.ok('git switch main')
     expect(s.ok('git pull')).toContain('Fast-forward')
+  })
+})
+
+describe('git branch -vv and git remote show', () => {
+  it('shows upstream tracking in -vv only', () => {
+    const s = published()
+    s.ok('git switch -c feature')
+    s.ok('echo "x" >> README.md && git commit -am "docs: x"')
+    s.ok('git switch main')
+    const v = s.ok('git branch -v')
+    expect(v).not.toContain('[')
+    const vv = s.ok('git branch -vv')
+    expect(vv).toMatch(/^\* main {4}[0-9a-f]{7} \[origin\/main\] chore: initial commit$/m)
+    expect(vv).toMatch(/^ {2}feature [0-9a-f]{7} docs: x$/m)
+    s.ok('git commit --allow-empty -m "chore: empty"')
+    expect(s.ok('git branch -vv')).toMatch(/\[origin\/main: ahead 1\]/)
+    s.ok('git branch --set-upstream-to=origin/main feature')
+    expect(s.ok('git branch -vv')).toMatch(/feature [0-9a-f]{7} \[origin\/main: ahead 1\] docs: x/)
+  })
+
+  it('reports gone upstreams and behind counts', () => {
+    const s = published()
+    gh(s, 'ada', { type: 'create-repo', name: 'x' })
+    s.ok('git push origin main:old')
+    s.ok('git branch --set-upstream-to=origin/old main')
+    s.world = produce(s.world, (w) => {
+      delete w.github.repos['ada/weather-cleaner'].branches.old
+    })
+    s.ok('git fetch --prune')
+    expect(s.ok('git branch -vv')).toContain('[origin/old: gone]')
+  })
+
+  it('git remote show origin', () => {
+    const s = published()
+    s.ok('git switch -c feature && git push -u origin feature')
+    s.ok('git switch main')
+    s.ok('echo "y" >> README.md && git commit -am "docs: y"')
+    const out = s.ok('git remote show origin')
+    expect(out).toContain('* remote origin\n  Fetch URL: git@github.com:ada/weather-cleaner.git\n  Push  URL: git@github.com:ada/weather-cleaner.git\n  HEAD branch: main\n  Remote branches:')
+    expect(out).toContain('    feature tracked\n    main    tracked')
+    expect(out).toContain("  Local branches configured for 'git pull':\n    feature merges with remote feature\n    main    merges with remote main")
+    expect(out).toContain("  Local refs configured for 'git push':\n    feature pushes to feature (up to date)\n    main    pushes to main    (fast-forwardable)")
+    expect(s.fails('git remote show nope')).toContain("'nope' does not appear to be a git repository")
   })
 })

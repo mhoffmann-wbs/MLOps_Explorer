@@ -22,11 +22,15 @@ export interface GhProps {
 interface Props extends Omit<GhProps, 'go'> {
   page: GhPage
   setPage: (p: GhPage) => void
-  /** Sandbox only: act as another user ("switch hats"). */
+  /** Switch to another user ("switch hats"): anyone in the sandbox, the mission's teammates (read-only) in a mission. */
   setActor?: (login: string) => void
+  /** Who can be chosen (all users when absent). */
+  hats?: string[]
+  /** Shown as the switcher's tooltip. */
+  hatsNote?: string
 }
 
-export function GitHubView({ page, setPage, setActor, ...props }: Props) {
+export function GitHubView({ page, setPage, setActor, hats, hatsNote, ...props }: Props) {
   const [back, setBack] = useState<GhPage[]>([])
   const [showNotices, setShowNotices] = useState(false)
   const go = (p: GhPage) => {
@@ -66,8 +70,8 @@ export function GitHubView({ page, setPage, setActor, ...props }: Props) {
           )}
         </div>
         {setActor ? (
-          <select className="gh-actor" value={actor} onChange={(e) => setActor(e.target.value)} title="Sandbox: act as another user">
-            {Object.keys(world.github.users).map((u) => (
+          <select className="gh-actor" value={actor} onChange={(e) => setActor(e.target.value)} title={hatsNote ?? 'Sandbox: act as another user'}>
+            {(hats ?? Object.keys(world.github.users)).map((u) => (
               <option key={u} value={u}>
                 @{u}
               </option>

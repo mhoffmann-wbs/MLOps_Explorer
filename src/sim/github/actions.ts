@@ -325,6 +325,8 @@ export function applyGithub(world: World, actor: string, action: GhAction, notic
           requireWrite(repo, actor)
           if (action.from && repo.branches[action.branch]) throw refuse(`Branch ${action.branch} already exists.`)
           if (action.from && !repo.branches[action.from]) throw refuse(`Branch ${action.from} does not exist.`)
+          if (!action.from && repo.protection[action.branch]?.requirePullRequest)
+            throw refuse(`Protected branch: changes must be made through a pull request (${action.branch} is protected).`)
           const tip = repo.branches[action.branch] ?? (action.from ? repo.branches[action.from] : undefined)
           const tree: Record<string, string> = { ...(tip ? repo.commits[tip].tree : {}) }
           if (action.content === null) delete tree[action.path]

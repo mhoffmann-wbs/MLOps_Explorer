@@ -57,6 +57,8 @@ export interface Mission {
   machine: string
   /** The student's GitHub login (for actions in the GitHub view). */
   student?: string
+  /** Other GitHub users whose view the student may look at ("switch hats"); bots play them, so it is read-only. */
+  hats?: string[]
   bots?: Bot[]
   start: () => MissionState
   goals: Goal[]

@@ -103,3 +103,6 @@
   /* Zoomed lengths are scaled too: keep the workspace exactly one screen high. */
   height: calc(100vh / 1.25 - 128px);
 }
+.page-loading {
+  padding: 24px;
+}

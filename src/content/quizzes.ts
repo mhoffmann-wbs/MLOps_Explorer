@@ -1,21 +1,6 @@
-// "Predict the outcome" quizzes. Each one belongs to missions (shown once the mission is solved) and to map nodes
-// (shown in the overview inspector). Questions with `predict` describe a real scenario; a test runs it in the engine
-// and checks that the answer key matches what the simulation actually does.
-import { status } from '../sim/git/repo'
-import { COMMITTED_BASE } from '../sim/missions/chapter1'
-import { laptop, prepare, projectRepo } from '../sim/missions/runner'
-import type { MissionState, Step } from '../sim/missions/types'
-import { FORECAST_PY } from '../sim/project/files'
-import { exec } from '../sim/world'
-
-export interface Prediction {
-  start: () => MissionState
-  /** Runs before the question's moment (on the student's laptop). */
-  setup: Step[]
-  command: string
-  /** Which choice is right, judged from the engine's result. */
-  judge: (r: { before: MissionState; after: MissionState; output: string; exitCode: number }) => number
-}
+// "Predict the outcome" quizzes. Each one belongs to missions (shown in the mission panel, as a checkpoint or once the
+// mission is solved) and to map nodes (shown in the overview inspector). `verified` questions describe a real
+// scenario: src/content/quizPredictions.ts replays it in the engine, and a test checks the answer key against it.
 
 export interface Quiz {
   id: string
@@ -26,10 +11,14 @@ export interface Quiz {
   explain: string
   missions: string[]
   nodes: string[]
-  predict?: Prediction
+  /**
+   * When the mission panel asks it: `'start'`, or once this goal (of the first mission) is done, so students predict
+   * before they try. Without a checkpoint it is a review question shown once the mission is solved.
+   */
+  checkpoint?: string
+  /** The scenario is replayed in the simulation to check the answer (see quizPredictions.ts). */
+  verified?: boolean
 }
-
-const committed = (extra: Step[] = []) => prepare(laptop(), 'you', [...COMMITTED_BASE, ...extra])
 
 export const QUIZZES: Quiz[] = [
   {
@@ -40,6 +29,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'A new repository tracks nothing yet. Files only become tracked once you `git add` and commit them.',
     missions: ['git-1-hello'],
     nodes: ['workdir'],
+    checkpoint: 'init',
   },
   {
     id: 'ignore-env',
@@ -49,12 +39,8 @@ export const QUIZZES: Quiz[] = [
     explain: 'Ignored files are left out of `git add .` and out of `git status`. That is how secrets stay out of history. (If a file was already staged before you ignored it, `git rm --cached` takes it back out.)',
     missions: ['git-2-first-save-points'],
     nodes: ['staging'],
-    predict: {
-      start: () => prepare(laptop(), 'you', ['git init', 'echo ".env" > .gitignore']),
-      setup: [],
-      command: 'git add .',
-      judge: ({ after }) => ('.env' in projectRepo(after)!.index ? 0 : 1),
-    },
+    checkpoint: 'start',
+    verified: true,
   },
   {
     id: 'pickaxe',
@@ -64,6 +50,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'The "pickaxe" `-S` finds commits that changed how often a piece of text appears in the code. To search messages instead, use `--grep`.',
     missions: ['git-3-history-detective'],
     nodes: ['localrepo'],
+    checkpoint: 'start',
   },
   {
     id: 'merge-ff',
@@ -73,16 +60,8 @@ export const QUIZZES: Quiz[] = [
     explain: 'If main has not moved, there is nothing to combine: git slides the main label forward. A merge commit is only needed when both sides have new commits.',
     missions: ['git-4-branch-out'],
     nodes: ['localrepo'],
-    predict: {
-      start: () => committed(),
-      setup: ['git switch -c feature/forecast', { edit: 'src/forecast.py', content: FORECAST_PY }, 'git add src/forecast.py', 'git commit -m "feat: forecast tomorrow"', 'git switch main'],
-      command: 'git merge feature/forecast',
-      judge: ({ after, output }) => {
-        if (/CONFLICT/.test(output)) return 2
-        const repo = projectRepo(after)!
-        return repo.commits[repo.branches.main].parents.length > 1 ? 1 : 0
-      },
-    },
+    checkpoint: 'start',
+    verified: true,
   },
   {
     id: 'reset-soft',
@@ -92,15 +71,8 @@ export const QUIZZES: Quiz[] = [
     explain: '`--soft` only moves the branch back; the staging area and working directory keep the change. `--mixed` (the default) would also unstage it, and `--hard` would throw it away.',
     missions: ['git-5-undo'],
     nodes: ['localrepo', 'staging'],
-    predict: {
-      start: () => committed(),
-      setup: [{ edit: 'README.md', content: (c) => c + '\nRun the tests with `pytest`.\n' }, 'git commit -am "docs: explain how to run the tests"'],
-      command: 'git reset --soft HEAD~1',
-      judge: ({ after }) => {
-        const st = status(after.world.machines.you, projectRepo(after)!)
-        return st.staged.some((e) => e.path === 'README.md') ? 1 : st.unstaged.some((e) => e.path === 'README.md') ? 2 : 0
-      },
-    },
+    checkpoint: 'stash',
+    verified: true,
   },
   {
     id: 'revert-vs-reset',
@@ -110,6 +82,7 @@ export const QUIZZES: Quiz[] = [
     explain: '`revert` adds a new commit that undoes the old one, so nobody’s history is rewritten. `reset` is for commits that only exist on your machine.',
     missions: ['git-5-undo'],
     nodes: ['localrepo'],
+    checkpoint: 'amend',
   },
   {
     id: 'rebase-hashes',
@@ -119,21 +92,8 @@ export const QUIZZES: Quiz[] = [
     explain: 'A commit’s hash depends on its parent. Rebasing gives the commits a new parent, so git creates new commits. That is why you never rebase commits others already have.',
     missions: ['git-6-rewriting-history'],
     nodes: ['localrepo'],
-    predict: {
-      start: () => committed(),
-      setup: [
-        'git switch -c feature/forecast',
-        { edit: 'src/forecast.py', content: FORECAST_PY },
-        'git add src/forecast.py',
-        'git commit -m "feat: forecast tomorrow"',
-        'git switch main',
-        { edit: 'README.md', content: (c) => c + '\nSee CONTRIBUTING for the workflow.\n' },
-        'git commit -am "docs: link the workflow"',
-        'git switch feature/forecast',
-      ],
-      command: 'git rebase main',
-      judge: ({ before, after }) => (projectRepo(before)!.branches['feature/forecast'] === projectRepo(after)!.branches['feature/forecast'] ? 0 : 1),
-    },
+    checkpoint: 'start',
+    verified: true,
   },
   {
     id: 'detached',
@@ -143,6 +103,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'In detached HEAD, commits belong to no branch. Before leaving, keep them with `git switch -c <new-branch>`.',
     missions: ['git-6-rewriting-history'],
     nodes: ['localrepo'],
+    checkpoint: 'tag',
   },
   {
     id: 'public-key',
@@ -152,6 +113,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'Only the public key (`.pub`) is shared. The private key never leaves your laptop: whoever has it can push as you.',
     missions: ['github-1-keys'],
     nodes: ['origin'],
+    checkpoint: 'keypair',
   },
   {
     id: 'publish-vs-clone',
@@ -161,6 +123,7 @@ export const QUIZZES: Quiz[] = [
     explain: '`clone` downloads the repository with its history and sets up `origin` for you. `remote add` + `push -u` is for publishing a project that exists only on your laptop.',
     missions: ['github-2-publish-clone'],
     nodes: ['origin'],
+    checkpoint: 'pushed',
   },
   {
     id: 'rejected-push',
@@ -170,6 +133,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'GitHub refuses pushes that would lose commits. `git pull` brings Robin’s work in (merge or rebase, resolve any conflict), then your push goes through.',
     missions: ['github-3-team-rhythm'],
     nodes: ['origin'],
+    checkpoint: 'start',
   },
   {
     id: 'fork-push',
@@ -179,6 +143,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'Only collaborators can push to a repository. A fork is your own copy to push to; a pull request asks the owner to take your changes.',
     missions: ['github-4-contributor'],
     nodes: ['upstream', 'pr'],
+    checkpoint: 'start',
   },
   {
     id: 'after-merge',
@@ -188,6 +153,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'Your laptop only learns about new commits when you fetch or pull. Until then `origin/main` and your `main` are out of date.',
     missions: ['github-5-maintainer'],
     nodes: ['pr', 'origin'],
+    checkpoint: 'merge',
   },
   {
     id: 'pytest-discovery',
@@ -197,6 +163,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'pytest collects files named `test_*.py` or `*_test.py`, and in them the functions whose names start with `test`.',
     missions: ['quality-1-first-tests'],
     nodes: ['tools', 'test'],
+    checkpoint: 'env',
   },
   {
     id: 'xfail',
@@ -206,6 +173,7 @@ export const QUIZZES: Quiz[] = [
     explain: '`xfail` documents a known bug. `skip` is the marker that does not run the test at all.',
     missions: ['quality-1-first-tests'],
     nodes: ['tools'],
+    checkpoint: 'green',
   },
   {
     id: 'ruff-fix',
@@ -215,6 +183,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'The linter finds code problems and can fix the safe ones. The formatter never changes what code does, only how it looks.',
     missions: ['quality-2-lint-format'],
     nodes: ['tools', 'lint'],
+    checkpoint: 'start',
   },
   {
     id: 'paths-filter',
@@ -224,6 +193,7 @@ export const QUIZZES: Quiz[] = [
     explain: '`paths` (and `branches`) filter which pushes trigger a workflow. A docs-only change does not need the tests.',
     missions: ['actions-1-first-workflow'],
     nodes: ['trigger'],
+    checkpoint: 'green',
   },
   {
     id: 'panda-typo',
@@ -233,6 +203,7 @@ export const QUIZZES: Quiz[] = [
     explain: '`pip install -r requirements.txt` cannot find a package called `panda` and stops. The tests never get to run.',
     missions: ['actions-2-red-to-green'],
     nodes: ['test', 'trigger'],
+    checkpoint: 'yaml',
   },
   {
     id: 'parallel-jobs',
@@ -242,6 +213,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'Jobs run in parallel by default. `needs` creates an order (and a gate): the job waits for the ones it needs.',
     missions: ['actions-3-pr-checks'],
     nodes: ['lint', 'test'],
+    checkpoint: 'start',
   },
   {
     id: 'daemon',
@@ -251,6 +223,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'The `docker` command is only a client; the daemon does the work. Start Docker Desktop and try again.',
     missions: ['docker-1-first-image'],
     nodes: ['image'],
+    checkpoint: 'dockerfile',
   },
   {
     id: 'layer-cache',
@@ -260,6 +233,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'A layer is rebuilt when its instruction or the files it copies change, and then every layer after it. Putting rarely changing steps first keeps builds fast.',
     missions: ['docker-2-layer-cache'],
     nodes: ['image'],
+    checkpoint: 'all-cached',
   },
   {
     id: 'container-files',
@@ -269,6 +243,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'A container has its own file system. Mount a folder with `-v $(pwd)/outputs:/app/outputs` to keep results on your laptop.',
     missions: ['docker-3-data-in-out'],
     nodes: ['container'],
+    checkpoint: 'start',
   },
   {
     id: 'dockerignore',
@@ -278,6 +253,7 @@ export const QUIZZES: Quiz[] = [
     explain: '`.dockerignore` filters the build context. Everything copied into an image travels with it to the registry.',
     missions: ['docker-4-slim-composed'],
     nodes: ['image'],
+    checkpoint: 'start',
   },
   {
     id: 'secret-storage',
@@ -287,6 +263,7 @@ export const QUIZZES: Quiz[] = [
     explain: 'Everything in the repository is readable by everyone with access, forever. Secrets are stored encrypted and masked as `***` in logs.',
     missions: ['cicd-1-secrets'],
     nodes: ['secrets', 'registry'],
+    checkpoint: 'token',
   },
   {
     id: 'gate',
@@ -296,16 +273,9 @@ export const QUIZZES: Quiz[] = [
     explain: 'A job only starts when every job it needs succeeded; otherwise it is skipped. That is the quality gate of the pipeline.',
     missions: ['cicd-2-full-pipeline'],
     nodes: ['buildpush'],
+    checkpoint: 'start',
   },
 ]
 
 export const quizzesForMission = (id: string) => QUIZZES.filter((q) => q.missions.includes(id))
 export const quizzesForNode = (id: string) => QUIZZES.filter((q) => q.nodes.includes(id))
-
-/** Plays a prediction in the engine (used by the tests, and available to show "what really happened"). */
-export function playPrediction(p: Prediction) {
-  const before = prepare(p.start().world, 'you', p.setup)
-  const r = exec(before.world, 'you', p.command)
-  const after: MissionState = { ...before, world: r.world }
-  return { before, after, output: r.output.map((l) => l.text).join('\n'), exitCode: r.exitCode }
-}

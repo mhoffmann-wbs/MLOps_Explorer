@@ -632,3 +632,74 @@
 .coach-msg code {
   word-break: break-word;
 }
+
+/* Panel controls: drag to swap (laptop view), enlarge (presenter mode). */
+.ws-main > .card {
+  position: relative;
+}
+.panel-controls {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+.panel-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--text-2);
+  opacity: 0.7;
+}
+.panel-btn.grip {
+  cursor: grab;
+}
+.panel-btn:hover,
+.panel-btn:focus-visible {
+  opacity: 1;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.ws-main > .card.drop-target {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+.reset-layout {
+  margin-left: auto;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.hat-banner {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
+}
+
+@media (max-width: 700px) {
+  /* Phones: the bar wraps and the view switcher scrolls instead of widening the page. */
+  .ws-bar {
+    flex-wrap: wrap;
+  }
+  .segmented {
+    flex: 0 1 auto;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .segmented button {
+    white-space: nowrap;
+    padding: 4px 9px;
+  }
+  .mission-body code {
+    overflow-wrap: anywhere;
+  }
+  .ws-files {
+    grid-template-columns: 1fr !important;
+  }
+}

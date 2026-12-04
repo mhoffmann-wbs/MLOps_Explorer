@@ -114,6 +114,12 @@ export function remote(ctx: Ctx, args: string[]) {
     return
   }
   switch (sub) {
+    case 'show': {
+      const names = rest.filter((x) => !x.startsWith('-'))
+      if (!names.length) throw new Fail('usage: git remote show [<options>] <name>', 129)
+      for (const name of names) remoteShow(ctx, repo, name)
+      return
+    }
     case 'add': {
       const [name, url] = rest
       if (!name || !url) throw new Fail('usage: git remote add <name> <url>', 129)
@@ -156,8 +162,73 @@ export function remote(ctx: Ctx, args: string[]) {
       return
     }
     default:
-      throw new Fail(`error: unknown subcommand: \`${sub}'\nusage: git remote [-v] | add <name> <url> | remove <name> | rename <old> <new> | set-url <name> <url> | get-url <name>`, 129)
+      throw new Fail(`error: unknown subcommand: \`${sub}'\nusage: git remote [-v] | add <name> <url> | remove <name> | rename <old> <new> | set-url <name> <url> | get-url <name> | show <name>`, 129)
   }
+}
+
+/** `git remote show <name>`: asks the (simulated) server for its branches and compares them with ours. */
+function remoteShow(ctx: Ctx, repo: R, name: string) {
+  const url = remoteUrl(repo, name)
+  const { gh } = connect(ctx, url, 'read')
+  print(ctx, `* remote ${name}`)
+  print(ctx, `  Fetch URL: ${url}`)
+  print(ctx, `  Push  URL: ${url}`)
+  print(ctx, `  HEAD branch: ${gh.defaultBranch in gh.branches ? gh.defaultBranch : '(unknown)'}`)
+  const prefix = name + '/'
+  const stale = Object.keys(repo.remoteBranches)
+    .filter((k) => k.startsWith(prefix) && !(k.slice(prefix.length) in gh.branches))
+    .map((k) => k.slice(prefix.length))
+  const all = [...new Set([...Object.keys(gh.branches), ...stale])].sort()
+  if (all.length) {
+    print(ctx, `  Remote branch${all.length > 1 ? 'es' : ''}:`)
+    const w = Math.max(...all.map((b) => b.length))
+    for (const b of all) {
+      const state = !(b in gh.branches)
+        ? "stale (use 'git remote prune' to remove)"
+        : prefix + b in repo.remoteBranches
+          ? 'tracked'
+          : `new (next fetch will store in remotes/${name})`
+      print(ctx, `    ${pad(b, w)} ${state}`)
+    }
+  }
+  const pulls = Object.keys(repo.branches)
+    .sort()
+    .filter((b) => repo.config[`branch.${b}.remote`] === name && repo.config[`branch.${b}.merge`])
+  if (pulls.length) {
+    print(ctx, `  Local branch${pulls.length > 1 ? 'es' : ''} configured for 'git pull':`)
+    const w = Math.max(...pulls.map((b) => b.length))
+    for (const b of pulls) print(ctx, `    ${pad(b, w)} merges with remote ${repo.config[`branch.${b}.merge`].replace(/^refs\/heads\//, '')}`)
+  }
+  const pushes = Object.keys(repo.branches)
+    .sort()
+    .filter((b) => b in gh.branches)
+  if (pushes.length) {
+    print(ctx, `  Local ref${pushes.length > 1 ? 's' : ''} configured for 'git push':`)
+    const w = Math.max(...pushes.map((b) => b.length))
+    for (const b of pushes) {
+      const mine = repo.branches[b]
+      const theirs = gh.branches[b]
+      const state = mine === theirs ? 'up to date' : repo.commits[theirs] && isAncestor(repo, theirs, mine) ? 'fast-forwardable' : 'local out of date'
+      print(ctx, `    ${pad(b, w)} pushes to ${pad(b, w)} (${state})`)
+    }
+  }
+}
+
+/** The `[origin/main: ahead 1, behind 2]` part of `git branch -vv` (null if the branch has no upstream). */
+export function branchUpstreamLabel(repo: Repo | R, branch: string): string | null {
+  const remote = repo.config[`branch.${branch}.remote`]
+  const merge = repo.config[`branch.${branch}.merge`]?.replace(/^refs\/heads\//, '')
+  if (!remote || !merge) return null
+  const up = `${remote}/${merge}`
+  const theirs = repo.remoteBranches[up]
+  if (!theirs) return `[${up}: gone]`
+  const mine = repo.branches[branch]
+  const a = reachable(repo, [mine])
+  const b = reachable(repo, [theirs])
+  const ahead = [...a].filter((h) => !b.has(h)).length
+  const behind = [...b].filter((h) => !a.has(h)).length
+  const parts = [ahead ? `ahead ${ahead}` : '', behind ? `behind ${behind}` : ''].filter(Boolean)
+  return parts.length ? `[${up}: ${parts.join(', ')}]` : `[${up}]`
 }
 
 // ---- git clone ----

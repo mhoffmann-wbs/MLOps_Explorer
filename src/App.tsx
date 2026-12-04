@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
-import { CheatSheet } from './ui/cheatsheet/CheatSheet'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Overview } from './ui/pages/Overview'
-import { Workspace } from './ui/workspace/Workspace'
 import { ROUTES, useRoute } from './ui/routes'
 import './App.css'
+
+// The landing page loads without the simulation; the workspace (the whole engine) and the cheat sheet load on demand.
+const Workspace = lazy(() => import('./ui/workspace/Workspace').then((m) => ({ default: m.Workspace })))
+const CheatSheet = lazy(() => import('./ui/cheatsheet/CheatSheet').then((m) => ({ default: m.CheatSheet })))
 
 const LEGEND = [
   ['local', 'Your laptop'],
@@ -67,14 +69,16 @@ export default function App() {
       </nav>
 
       <main className="page">
-        {route.id === 'overview' ? (
-          <Overview present={presenter.on} />
-        ) : route.id === 'cheatsheet' ? (
-          <CheatSheet docId={route.param} />
-        ) : (
-          // GitHub, Actions and Docker live inside the workspace, next to the terminal; their tabs open that view.
-          <Workspace key={route.id} missionId={route.param} initialView={route.id === 'workspace' ? 'laptop' : route.id} present={presenter.on} />
-        )}
+        <Suspense fallback={<p className="muted page-loading">Loading…</p>}>
+          {route.id === 'overview' ? (
+            <Overview present={presenter.on} />
+          ) : route.id === 'cheatsheet' ? (
+            <CheatSheet docId={route.param} />
+          ) : (
+            // GitHub, Actions and Docker live inside the workspace, next to the terminal; their tabs open that view.
+            <Workspace key={route.id} missionId={route.param} initialView={route.id === 'workspace' ? 'laptop' : route.id} present={presenter.on} />
+          )}
+        </Suspense>
       </main>
     </div>
   )

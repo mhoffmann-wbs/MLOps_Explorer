@@ -311,6 +311,7 @@ const contributor: Mission = {
   title: 'Contributor',
   machine: 'you',
   student: 'ada',
+  hats: ['kai'],
   start: () => state(kaisProject()),
   bots: [kaiMergesFirst, kaiRequestsChanges, kaiMergesSecond],
   goals: [
@@ -417,6 +418,7 @@ const maintainer: Mission = {
   title: 'Maintainer',
   machine: 'you',
   student: 'ada',
+  hats: ['noor'],
   start: () => state(noorOpensPrs(publishedProject())),
   bots: [noorFixes],
   goals: [

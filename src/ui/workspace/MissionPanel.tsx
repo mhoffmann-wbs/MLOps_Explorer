@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CHAPTERS } from '../../content/chapters'
 import { MISSION_TEXT, SANDBOX_TEXT } from '../../content/missions'
-import { quizzesForMission } from '../../content/quizzes'
+import { quizzesForMission, type Quiz } from '../../content/quizzes'
 import { describeHubAction, type HubAction } from '../../sim/docker/hub'
 import { describeAction, type GhAction } from '../../sim/github/actions'
 import { MISSIONS } from '../../sim/missions'
@@ -57,6 +57,9 @@ export function MissionPanel({ mode, setMode, goals, completed, hintsShown, reve
   const index = mission ? MISSIONS.indexOf(mission) : -1
   const next = index >= 0 ? MISSIONS[index + 1] : undefined
   const done = goals.length > 0 && goals.every((g) => g.done)
+  // Checkpoint questions appear once their goal is reached (before students try the next step); the rest at the end.
+  const reached = (q: Quiz) => done || q.checkpoint === 'start' || (!!q.checkpoint && goals.some((g) => g.goal.id === q.checkpoint && g.done))
+  const quizzes = mission ? quizzesForMission(mission.id).filter(reached) : []
 
   return (
     <aside className="mission-panel">
@@ -133,10 +136,10 @@ export function MissionPanel({ mode, setMode, goals, completed, hintsShown, reve
             </div>
           )}
 
-          {done && quizzesForMission(mission.id).length > 0 && (
+          {quizzes.length > 0 && (
             <>
-              <h3 className="section-title">Check your understanding</h3>
-              {quizzesForMission(mission.id).map((q) => (
+              <h3 className="section-title">{done ? 'Check your understanding' : 'Predict the outcome'}</h3>
+              {quizzes.map((q) => (
                 <QuizCard key={q.id} quiz={q} />
               ))}
             </>

@@ -9,7 +9,7 @@ export function QuizCard({ quiz }: { quiz: Quiz }) {
   return (
     <div className="quiz">
       <p className="quiz-q">
-        {quiz.predict && (
+        {quiz.verified && (
           <span className="chip quiz-badge" title="This scenario was run in the simulation to check the answer">
             predict
           </span>
