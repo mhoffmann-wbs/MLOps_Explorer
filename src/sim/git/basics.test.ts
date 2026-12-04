@@ -105,7 +105,7 @@ describe('init, config, status, add, commit', () => {
   it('suggests similar commands for typos', () => {
     const s = starterSession()
     expect(s.fails('git stauts')).toContain('The most similar command is\n\tstatus')
-    expect(s.fails('git push')).toContain('not available yet')
+    expect(s.fails('git bisect start')).toContain('not supported in this simulation')
     expect(s.ok('git --version')).toMatch(/^git version /)
   })
 })

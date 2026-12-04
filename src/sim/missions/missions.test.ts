@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { CHAPTER1 } from './chapter1'
+import { MISSIONS } from '.'
 import { applyStep, goalStatus } from './runner'
 
-describe.each(CHAPTER1.map((m) => [m.title, m] as const))('mission: %s', (_, mission) => {
+const EXPECTED_FAILURE =
+  /CONFLICT|successfully authenticated|\[rejected\]|Need to specify how to reconcile|protected branch hook declined|\.ssh: No such file or directory|Permission denied \(publickey\)/
+
+describe.each(MISSIONS.map((m) => [m.title, m] as const))('mission: %s', (_, mission) => {
   it('starts with every goal still open (no free ticks)', () => {
     const done = goalStatus(mission, mission.start()).filter((g) => g.done)
     expect(done.map((g) => g.goal.id)).toEqual([])
@@ -10,12 +13,17 @@ describe.each(CHAPTER1.map((m) => [m.title, m] as const))('mission: %s', (_, mis
 
   it('is solved by its reference solution, every command succeeding', () => {
     let state = mission.start()
+    let active = mission.machine
     for (const step of mission.solution) {
-      state = applyStep(state, mission.machine, step)
+      if (typeof step === 'object' && 'machine' in step && !('edit' in step)) {
+        active = step.machine
+        continue
+      }
+      state = applyStep(state, active, step, mission.bots, mission.student)
       const last = state.history[state.history.length - 1]
-      // `git merge` stopping on the planned conflict is the only expected failure.
-      if (typeof step === 'string' && last.exitCode !== 0 && !/CONFLICT/.test(last.output)) {
-        throw new Error(`step failed: ${step}\n${last.output}`)
+      if (typeof step !== 'object' || 'github' in step) {
+        // Planned "failures" are part of the lesson: a merge conflict, a rejected push, ssh -T's exit code 1, …
+        if (last.exitCode !== 0 && !EXPECTED_FAILURE.test(last.output)) throw new Error(`step failed: ${last.line}\n${last.output}`)
       }
     }
     const status = goalStatus(mission, state)

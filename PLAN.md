@@ -4,7 +4,7 @@ Goal: a fully simulated, highly visual playground where students learn git, GitH
 
 ## Status
 
-M1 (scaffold), M2 (git engine, shell basics, Chapter 1 mission definitions) and M3 (workspace UI, Chapter 1 playable) are done. Next: M4 (GitHub simulation).
+M1–M4 are done: scaffold, git engine, workspace UI, and the GitHub simulation with Chapters 1 and 2 playable. Next: M5 (pytest, ruff, python/pip tool simulators).
 
 ## Product decisions
 
@@ -300,6 +300,7 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 - Remotes, clone/fetch/pull (strategies)/push (rejections, `-u`, delete branch), SSH key state, forks + `upstream`.
 - GitHub look-alike UI: repo, branches, compare banner, PRs (conversation, commits, files changed, line comments, reviews, merge methods, close), branch protection, secrets settings.
 - Bot framework (event-driven scripts) + Ch. 2 missions with tests.
+- Done. Notes: the GitHub "browser" lives inside the workspace (💻 Laptop / 🌐 GitHub switch; the top-level GitHub tab opens that view). Teammates are bots (Robin, Kai, Noor), so "switching hats" is only offered in the sandbox (act as any user). Not built: `git branch -vv`, `git remote show`, editing files in the GitHub UI (the engine action exists and bots use it), PR checks (M6).
 
 ### M5: Tools (`src/sim/tools/`)
 - python/pip/conda simulators, ruff (lint + format), pytest (discovery, behaviour checks, markers, coverage) as described in "Tool simulation"; pre-commit hook.

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { CHAPTERS } from '../../content/chapters'
 import { MISSION_TEXT, SANDBOX_TEXT } from '../../content/missions'
+import { describeAction, type GhAction } from '../../sim/github/actions'
 import { MISSIONS } from '../../sim/missions'
-import type { Goal, Step } from '../../sim/missions/types'
+import type { Goal, MissionState, Step } from '../../sim/missions/types'
 import type { Mode } from './useWorkspace'
 
 interface Props {
@@ -16,16 +17,19 @@ interface Props {
   type: (command: string) => void
   /** Applies a scripted editor save from the solution. */
   applyEdit: (step: Extract<Step, { edit: string }>) => void
+  runGithub: (action: GhAction | ((s: MissionState) => GhAction)) => void
+  switchMachine: (id: string) => void
 }
 
 const COMMAND_START = /^(git|ls|cd|cat|echo|mkdir|touch|rm|mv|pwd|code)\b/
 
 /** Text with `code` spans; command-like spans become chips that type into the terminal. */
 export function RichText({ text, type }: { text: string; type: (c: string) => void }) {
-  const parts = text.split(/(`[^`]+`)/)
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/)
   return (
     <>
       {parts.map((p, i) => {
+        if (p.startsWith('**')) return <b key={i}>{p.slice(2, -2)}</b>
         if (!p.startsWith('`')) return <span key={i}>{p}</span>
         const code = p.slice(1, -1)
         return COMMAND_START.test(code) ? (
@@ -40,7 +44,7 @@ export function RichText({ text, type }: { text: string; type: (c: string) => vo
   )
 }
 
-export function MissionPanel({ mode, setMode, goals, completed, hintsShown, revealHint, reset, type, applyEdit }: Props) {
+export function MissionPanel({ mode, setMode, goals, completed, hintsShown, revealHint, reset, type, applyEdit, runGithub, switchMachine }: Props) {
   const [showSolution, setShowSolution] = useState(false)
   const mission = mode.kind === 'mission' ? MISSIONS.find((m) => m.id === mode.id) : undefined
   const text = mission ? MISSION_TEXT[mission.id] : undefined
@@ -147,21 +151,27 @@ export function MissionPanel({ mode, setMode, goals, completed, hintsShown, reve
           </div>
           {showSolution && (
             <ol className="solution">
-              {mission.solution.map((step, i) =>
-                typeof step === 'string' ? (
-                  <li key={i}>
+              {mission.solution.map((step, i) => (
+                <li key={i}>
+                  {typeof step === 'string' ? (
                     <button className="cmd-chip" onClick={() => type(step)}>
                       {step}
                     </button>
-                  </li>
-                ) : (
-                  <li key={i}>
+                  ) : 'edit' in step ? (
                     <button className="btn small" onClick={() => applyEdit(step)}>
                       ✎ edit {step.edit}
                     </button>
-                  </li>
-                ),
-              )}
+                  ) : 'github' in step ? (
+                    <button className="btn small" onClick={() => runGithub(step.github)}>
+                      🌐 {typeof step.github === 'function' ? 'paste your public key on GitHub' : describeAction('you', step.github).replace(/^\S+ /, '')}
+                    </button>
+                  ) : (
+                    <button className="btn small" onClick={() => switchMachine(step.machine)}>
+                      💻 switch to {step.machine}
+                    </button>
+                  )}
+                </li>
+              ))}
             </ol>
           )}
         </div>

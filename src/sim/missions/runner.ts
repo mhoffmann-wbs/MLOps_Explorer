@@ -3,35 +3,64 @@ import { findRepo, reachable, status } from '../git/repo'
 import { inProject, PROJECT_DIR, STARTER_FILES } from '../project/files'
 import type { Commit, Hash, Repo, World } from '../types'
 import { createMachine, createWorld, exec, saveFile } from '../world'
-import type { CommandRecord, Goal, Mission, MissionState, Step } from './types'
+import { applyGithub, describeAction } from '../github/actions'
+import type { SimEvent } from '../types'
+import { react } from './bots'
+import type { Bot, CommandRecord, Goal, Mission, MissionState, Step } from './types'
 
-export function applyStep(state: MissionState, machine: string, step: Step): MissionState {
+export function applyStep(state: MissionState, machine: string, step: Step, bots?: Bot[], student = 'ada'): MissionState {
+  let next: MissionState
+  let events: SimEvent[] = []
   if (typeof step === 'string') {
     const r = exec(state.world, machine, step)
     const record: CommandRecord = { machine, line: step, exitCode: r.exitCode, output: r.output.map((l) => l.text).join('\n') }
-    return { world: r.world, history: [...state.history, record] }
+    next = { ...state, world: r.world, history: [...state.history, record] }
+    events = r.events
+  } else if ('github' in step) {
+    const actor = step.actor ?? student
+    const action = typeof step.github === 'function' ? step.github(state) : step.github
+    const r = applyGithub(state.world, actor, action)
+    const record: CommandRecord = { machine: 'github', line: describeAction(actor, action), exitCode: r.error ? 1 : 0, output: r.error ?? '' }
+    next = { ...state, world: r.world, history: [...state.history, record] }
+    events = r.events
+  } else if ('edit' in step) {
+    const on = step.machine ?? machine
+    const m = state.world.machines[on]
+    const path = step.edit.startsWith('/') ? step.edit : `${m.cwd}/${step.edit}`
+    const content = typeof step.content === 'function' ? step.content(m.files[path] ?? '') : step.content
+    next = { ...state, world: saveFile(state.world, on, path, content) }
+    events = [{ type: 'file-written', machine: on, path }]
+  } else {
+    return state // a machine switch: the caller tracks the active machine
   }
-  const on = step.machine ?? machine
-  const m = state.world.machines[on]
-  const path = step.edit.startsWith('/') ? step.edit : `${m.cwd}/${step.edit}`
-  const content = typeof step.content === 'function' ? step.content(m.files[path] ?? '') : step.content
-  return { world: saveFile(state.world, on, path, content), history: state.history }
+  return react(next, bots, events).state
 }
 
 /** Runs setup steps that must all succeed (mission start states). The setup history is not kept. */
 export function prepare(world: World, machine: string, steps: Step[]): MissionState {
   let state: MissionState = { world, history: [] }
+  let active = machine
   for (const step of steps) {
-    state = applyStep(state, machine, step)
+    if (typeof step === 'object' && 'machine' in step && !('edit' in step)) {
+      active = step.machine
+      continue
+    }
+    state = applyStep(state, active, step)
     const last = state.history[state.history.length - 1]
-    if (typeof step === 'string' && last.exitCode !== 0) throw new Error(`mission setup step failed: ${step}\n${last.output}`)
+    if (typeof step !== 'object' || 'github' in step) {
+      if (last.exitCode !== 0) throw new Error(`mission setup step failed: ${typeof step === 'string' ? step : last.line}\n${last.output}`)
+    }
   }
   return { world: state.world, history: [] }
 }
 
 export function playSolution(mission: Mission): MissionState {
   let state = mission.start()
-  for (const step of mission.solution) state = applyStep(state, mission.machine, step)
+  let active = mission.machine
+  for (const step of mission.solution) {
+    if (typeof step === 'object' && 'machine' in step && !('edit' in step)) active = step.machine
+    else state = applyStep(state, active, step, mission.bots, mission.student)
+  }
   return state
 }
 
@@ -42,13 +71,13 @@ export const goalStatus = (mission: Mission, state: MissionState) => mission.goa
 export const GIT_USER = { 'user.name': 'Ada Lovelace', 'user.email': 'ada@example.com' }
 
 /** Your laptop with the starter project in ~/weather-cleaner. */
-export function laptop(opts: { configured?: boolean; files?: Record<string, string> } = {}): World {
+export function laptop(opts: { configured?: boolean; files?: Record<string, string>; cwd?: string } = {}): World {
   return createWorld([
     createMachine({
       id: 'you',
       label: 'Your laptop',
       files: inProject(opts.files ?? STARTER_FILES),
-      cwd: PROJECT_DIR,
+      cwd: opts.cwd ?? PROJECT_DIR,
       globalConfig: opts.configured === false ? {} : GIT_USER,
     }),
   ])

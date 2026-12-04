@@ -4,6 +4,7 @@ import type { Machine } from '../types'
 import { basename, dirname, isInside, join } from '../util/path'
 import { dotGitFiles, findDotGit, listDotGit } from './dotgit'
 import { abs, isDir, isFile, listDir, mkdirp, removePath, writeFile } from './fs'
+import { ssh, sshKeygen } from '../github/transport'
 
 type Handler = (ctx: Ctx, args: string[]) => void
 
@@ -211,8 +212,6 @@ const LATER: Record<string, string> = {
   pytest: 'the Quality chapter',
   ruff: 'the Quality chapter',
   docker: 'the Docker chapter',
-  ssh: 'the GitHub chapter',
-  'ssh-keygen': 'the GitHub chapter',
 }
 
 export const SHELL: Record<string, Handler> = {
@@ -232,6 +231,8 @@ export const SHELL: Record<string, Handler> = {
   vim: openEditor,
   vi: openEditor,
   open: openEditor,
+  ssh,
+  'ssh-keygen': sshKeygen,
 }
 
 export function notFound(name: string): Fail {

@@ -5,6 +5,8 @@ import { isDir } from '../../sim/shell/fs'
 import { relative } from '../../sim/util/path'
 import { FileExplorer } from '../editor/FileExplorer'
 import { CommitGraph } from '../graph/CommitGraph'
+import { GitHubView } from '../github/GitHubView'
+import { pageFromLink, type GhPage } from '../github/nav'
 import { MissionPanel } from './MissionPanel'
 import { templateSelection } from './suggestions'
 import { Terminal, type Draft } from './Terminal'
@@ -36,7 +38,7 @@ function useStoredFlag(key: string, initial: boolean): [boolean, (b: boolean) =>
   return [value, set]
 }
 
-export function Workspace({ missionId }: { missionId?: string }) {
+export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: string; initialView?: 'laptop' | 'github' }) {
   const ws = useWorkspace(missionId)
   const { world, machineId, session } = ws
   const machine = world.machines[machineId]
@@ -50,6 +52,13 @@ export function Workspace({ missionId }: { missionId?: string }) {
   }
   const setOpenPath = (path: string | null) => setChosen({ path, at: session.cursor })
   const [showButtons, setShowButtons] = useStoredFlag('mlops-explorer:buttons', true)
+  const [view, setView] = useState<'laptop' | 'github'>(initialView)
+  const [ghPage, setGhPage] = useState<GhPage>({ kind: 'home' })
+  const toasts = ws.snap.events.flatMap((e) => (e.type === 'notice' ? [e.notice] : []))
+  const showOnGitHub = (page: GhPage) => {
+    setGhPage(page)
+    setView('github')
+  }
 
   // Opening a mission via the URL (#/workspace/<id>).
   useEffect(() => {
@@ -69,6 +78,7 @@ export function Workspace({ missionId }: { missionId?: string }) {
         setMode={(m) => {
           ws.setMode(m)
           setOpenPath(null)
+          setGhPage({ kind: 'home' })
           window.history.replaceState(null, '', m.kind === 'mission' ? `#/workspace/${m.id}` : '#/workspace')
         }}
         goals={ws.goals}
@@ -86,26 +96,64 @@ export function Workspace({ missionId }: { missionId?: string }) {
           ws.saveFile(path, typeof step.content === 'function' ? step.content(before) : step.content)
           setOpenPath(path)
         }}
+        runGithub={(action) => {
+          ws.github(typeof action === 'function' ? action(ws.snap.state) : action)
+          setView('github')
+        }}
+        switchMachine={ws.setMachine}
       />
 
-      <div className="ws-main">
-        <section className="card ws-graph">
-          <h2 className="card-title">
-            Commit graph
-            {repo && (
-              <span className="muted">
-                {' '}
-                · {repo.head.type === 'branch' ? `on ${repo.head.name}` : 'detached HEAD'}
-              </span>
-            )}
-          </h2>
-          <CommitGraph repo={repo} type={type} />
-        </section>
+      <div className={`ws-main view-${view}`}>
+        <div className="ws-bar">
+          <div className="segmented" role="tablist">
+            <button role="tab" aria-selected={view === 'laptop'} className={view === 'laptop' ? 'active' : ''} onClick={() => setView('laptop')}>
+              💻 Laptop
+            </button>
+            <button role="tab" aria-selected={view === 'github'} className={view === 'github' ? 'active' : ''} onClick={() => setView('github')}>
+              🌐 GitHub
+            </button>
+          </div>
+          {toasts.length > 0 && (
+            <div className="toasts">
+              {toasts.map((n, i) => (
+                <button key={i} className="toast" onClick={() => showOnGitHub(n.link ? pageFromLink(n.link) : { kind: 'home' })}>
+                  🔔 {n.text}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
-        <section className="card ws-trees">
-          <h2 className="card-title">The three trees</h2>
-          <ThreeTrees machine={machine} repo={repo} type={type} open={setOpenPath} />
-        </section>
+        {view === 'github' && (
+          <section className="card ws-github">
+            <GitHubView
+              world={world}
+              actor={ws.actor}
+              setActor={ws.mode.kind === 'sandbox' ? ws.setActor : undefined}
+              act={ws.github}
+              page={ghPage}
+              setPage={setGhPage}
+              type={type}
+            />
+          </section>
+        )}
+
+        {view === 'laptop' && (
+          <>
+            <section className="card ws-graph">
+              <h2 className="card-title">
+                Commit graph
+                {repo && <span className="muted"> · {repo.head.type === 'branch' ? `on ${repo.head.name}` : 'detached HEAD'}</span>}
+              </h2>
+              <CommitGraph repo={repo} type={type} />
+            </section>
+
+            <section className="card ws-trees">
+              <h2 className="card-title">The three trees</h2>
+              <ThreeTrees machine={machine} repo={repo} type={type} open={setOpenPath} />
+            </section>
+          </>
+        )}
 
         <section className="card ws-terminal">
           <Terminal
@@ -114,38 +162,42 @@ export function Workspace({ missionId }: { missionId?: string }) {
             draft={draft}
             setDraft={setDraft}
             onRun={ws.run}
+            machines={Object.values(world.machines)}
+            setMachine={ws.setMachine}
             showButtons={showButtons}
             setShowButtons={setShowButtons}
             rewound={session.cursor < session.snapshots.length - 1}
           />
         </section>
 
-        <section className="card ws-files">
-          <FileExplorer
-            machine={machine}
-            root={root}
-            openPath={openPath}
-            open={setOpenPath}
-            create={(path) => {
-              if (!(path in machine.files)) ws.saveFile(path, '')
-              setOpenPath(path)
-            }}
-          />
-          {openPath ? (
-            <Suspense fallback={<div className="editor-empty muted">Loading editor…</div>}>
-              <Editor
-                path={openPath}
-                name={relative(root, openPath)}
-                content={machine.files[openPath]}
-                onSave={(content) => ws.saveFile(openPath, content)}
-                onClose={() => setOpenPath(null)}
-                type={type}
-              />
-            </Suspense>
-          ) : (
-            <div className="editor-empty muted">Open a file on the left to edit it. Saving writes it to the working directory.</div>
-          )}
-        </section>
+        {view === 'laptop' && (
+          <section className="card ws-files">
+            <FileExplorer
+              machine={machine}
+              root={root}
+              openPath={openPath}
+              open={setOpenPath}
+              create={(path) => {
+                if (!(path in machine.files)) ws.saveFile(path, '')
+                setOpenPath(path)
+              }}
+            />
+            {openPath ? (
+              <Suspense fallback={<div className="editor-empty muted">Loading editor…</div>}>
+                <Editor
+                  path={openPath}
+                  name={relative(root, openPath)}
+                  content={machine.files[openPath]}
+                  onSave={(content) => ws.saveFile(openPath, content)}
+                  onClose={() => setOpenPath(null)}
+                  type={type}
+                />
+              </Suspense>
+            ) : (
+              <div className="editor-empty muted">Open a file on the left to edit it. Saving writes it to the working directory.</div>
+            )}
+          </section>
+        )}
 
         <section className="card ws-time">
           <TimeMachine session={session} rewindTo={ws.rewindTo} />

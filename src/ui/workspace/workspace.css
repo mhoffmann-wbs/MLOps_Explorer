@@ -9,8 +9,9 @@
 .ws-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(260px, 1fr) minmax(320px, 1.2fr) auto;
+  grid-template-rows: auto minmax(240px, 1fr) minmax(300px, 1.2fr) auto;
   grid-template-areas:
+    'bar bar'
     'graph trees'
     'terminal files'
     'time time';
@@ -32,6 +33,81 @@
   grid-template-columns: minmax(140px, 190px) minmax(0, 1fr);
 }
 .ws-time { grid-area: time; }
+.ws-main.view-github {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'bar bar'
+    'github terminal'
+    'time time';
+}
+.ws-github { grid-area: github; }
+.ws-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+  flex: none;
+}
+.segmented button {
+  border: none;
+  background: none;
+  padding: 4px 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.segmented button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.toasts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.toast {
+  border: 1px solid color-mix(in srgb, var(--cat-github) 45%, var(--border));
+  background: color-mix(in srgb, var(--cat-github) 10%, var(--surface));
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12.5px;
+  animation: pop-toast 0.5s ease;
+  text-align: left;
+}
+@keyframes pop-toast {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+.machine-tabs {
+  display: inline-flex;
+  gap: 4px;
+}
+.machine-tabs button {
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 1px 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.machine-tabs button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
 .card-title {
   margin: 0;
   padding: 8px 12px;
@@ -484,7 +560,11 @@
   .ws-main {
     grid-template-columns: 1fr;
     grid-template-rows: auto;
-    grid-template-areas: 'graph' 'trees' 'terminal' 'files' 'time';
+    grid-template-areas: 'bar' 'graph' 'trees' 'terminal' 'files' 'time';
+  }
+  .ws-main.view-github {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'bar' 'github' 'terminal' 'time';
   }
   .ws-main > .card {
     min-height: 300px;

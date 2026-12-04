@@ -2,7 +2,7 @@
 import type { Draft } from 'immer'
 import { emit, Fail, fatal, type Ctx } from '../context'
 import { isDir, writeFile } from '../shell/fs'
-import type { Commit, Hash, Machine, Person, Repo, Tree } from '../types'
+import type { Commit, Hash, Machine, Person, Repo, Tree, World } from '../types'
 import { hashText } from '../util/hash'
 import { isInside, relative, resolve } from '../util/path'
 import { isIgnored } from './ignore'
@@ -92,33 +92,44 @@ export function author(m: M, repo: R): Person {
 
 // ---- commits and history ----
 
-export function createCommit(
-  ctx: Ctx,
-  repo: Draft<Repo>,
+/** Creates a commit object (deterministic hash) without storing it anywhere. */
+export function makeCommit(
+  world: Draft<World>,
   data: { parents: Hash[]; tree: Tree; message: string; author: Person; time?: number },
 ): Commit {
-  const seq = ctx.world.seq++
-  const time = data.time ?? ctx.world.clock
+  const seq = world.seq++
+  const time = data.time ?? world.clock
   const treeText = Object.keys(data.tree)
     .sort()
     .map((p) => `${p}\0${hashText(data.tree[p])}`)
     .join('\n')
   const hash = hashText(JSON.stringify([treeText, data.parents, data.message, data.author, time, seq]))
-  const commit: Commit = { hash, parents: [...data.parents], tree: { ...data.tree }, message: data.message, author: { ...data.author }, time, seq }
-  repo.commits[hash] = commit
+  return { hash, parents: [...data.parents], tree: { ...data.tree }, message: data.message, author: { ...data.author }, time, seq }
+}
+
+export function createCommit(
+  ctx: Ctx,
+  repo: Draft<Repo>,
+  data: { parents: Hash[]; tree: Tree; message: string; author: Person; time?: number },
+): Commit {
+  const commit = makeCommit(ctx.world, data)
+  repo.commits[commit.hash] = commit
   return commit
 }
 
 /** First line of a commit message. */
 export const subject = (c: Commit) => c.message.split('\n')[0]
 
+/** Anything with a commit map: a local repo, a GitHub repo, or a merged view of several. */
+export type CommitGraph = { commits: Record<Hash, Commit> }
+
 /** All commits reachable from `hashes` (inclusive). */
-export function reachable(repo: R, hashes: Iterable<Hash>): Set<Hash> {
+export function reachable(repo: CommitGraph, hashes: Iterable<Hash>): Set<Hash> {
   const seen = new Set<Hash>()
   const stack = [...hashes]
   while (stack.length) {
     const h = stack.pop()!
-    if (seen.has(h)) continue
+    if (seen.has(h) || !repo.commits[h]) continue
     seen.add(h)
     stack.push(...repo.commits[h].parents)
   }
@@ -126,10 +137,10 @@ export function reachable(repo: R, hashes: Iterable<Hash>): Set<Hash> {
 }
 
 /** True if `a` is `b` or one of its ancestors. */
-export const isAncestor = (repo: R, a: Hash, b: Hash) => reachable(repo, [b]).has(a)
+export const isAncestor = (repo: CommitGraph, a: Hash, b: Hash) => reachable(repo, [b]).has(a)
 
 /** The best common ancestor of two commits (null if unrelated). */
-export function mergeBase(repo: R, a: Hash, b: Hash): Hash | null {
+export function mergeBase(repo: CommitGraph, a: Hash, b: Hash): Hash | null {
   const fromA = reachable(repo, [a])
   const common = [...reachable(repo, [b])].filter((h) => fromA.has(h))
   // Best = not an ancestor of another common ancestor; prefer the newest.

@@ -1,6 +1,7 @@
 // Missions: a start world, goals checked against the world and the command history, and a reference solution.
 // Story text and hints live in src/content/; this is the part the engine (and the tests) need.
-import type { World } from '../types'
+import type { GhAction } from '../github/actions'
+import type { SimEvent, World } from '../types'
 
 export interface CommandRecord {
   machine: string
@@ -13,6 +14,15 @@ export interface CommandRecord {
 export interface MissionState {
   world: World
   history: CommandRecord[]
+  /** Bots that have already acted (each acts once). */
+  fired?: string[]
+}
+
+/** A scripted teammate: acts once, the first time `when` is true after a student step. */
+export interface Bot {
+  id: string
+  when: (s: MissionState, events: SimEvent[]) => boolean
+  act: (s: MissionState) => MissionState
 }
 
 export interface Goal {
@@ -29,6 +39,10 @@ export type Step =
       content: string | ((current: string) => string)
       machine?: string
     }
+  /** A GitHub web action; a function computes it from the current state (e.g. pasting the key just generated). */
+  | { github: GhAction | ((s: MissionState) => GhAction); actor?: string }
+  /** Switch the active machine (terminal tab) for the following commands. */
+  | { machine: string }
 
 export interface Mission {
   id: string
@@ -36,6 +50,9 @@ export interface Mission {
   title: string
   /** The machine the student starts on. */
   machine: string
+  /** The student's GitHub login (for actions in the GitHub view). */
+  student?: string
+  bots?: Bot[]
   start: () => MissionState
   goals: Goal[]
   /** A command sequence that completes every goal from the start state. */

@@ -8,6 +8,7 @@ import { reset, stash } from './commands/reset'
 import { cherryPick, rebase, revert } from './commands/sequencer'
 import { config, init } from './commands/setup'
 import { add, mv, restore, rm, statusCmd } from './commands/stage'
+import { clone, fetch, pull, push, remote } from '../github/transport'
 
 type Handler = (ctx: Ctx, args: string[]) => void
 
@@ -36,15 +37,11 @@ const COMMANDS: Record<string, Handler> = {
   stash,
   'cherry-pick': cherryPick,
   rebase,
-}
-
-/** Real git commands this simulation will support later, and where. */
-const LATER: Record<string, string> = {
-  push: 'the GitHub chapter',
-  pull: 'the GitHub chapter',
-  fetch: 'the GitHub chapter',
-  clone: 'the GitHub chapter',
-  remote: 'the GitHub chapter',
+  remote,
+  clone,
+  fetch,
+  pull,
+  push,
 }
 
 /** Real git commands that are out of scope for this simulation. */
@@ -115,10 +112,9 @@ export function git(ctx: Ctx, args: string[]) {
     handler(ctx, rest)
     return
   }
-  if (sub in LATER) throw new Fail(`git ${sub}: not available yet in this simulation (it arrives with ${LATER[sub]}).`, 1)
   if (UNSUPPORTED.includes(sub)) throw new Fail(`git ${sub}: not supported in this simulation.`, 1)
 
-  const known = [...Object.keys(COMMANDS), ...Object.keys(LATER)]
+  const known = Object.keys(COMMANDS)
   const best = Math.min(...known.map((k) => distance(sub, k)))
   const similar = known.filter((k) => distance(sub, k) === best && best <= 2)
   const lines = [`git: '${sub}' is not a git command. See 'git --help'.`]

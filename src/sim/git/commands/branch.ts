@@ -21,6 +21,7 @@ import {
   toRepoPath,
 } from '../repo'
 import { resolveRev, tryResolve } from '../revparse'
+import { setUpstream, trackingInfo } from '../../github/transport'
 
 type R = Draft<Repo>
 
@@ -58,10 +59,23 @@ function startPoint(repo: R, arg: string | undefined): Hash {
 
 export function branch(ctx: Ctx, args: string[]) {
   const a = parse('branch', args, {
-    bool: ['delete', 'force-delete', 'move', 'force-move', 'all', 'remotes', 'verbose', 'list', 'show-current', 'force', 'merged', 'no-merged'],
-    alias: { d: 'delete', D: 'force-delete', m: 'move', M: 'force-move', a: 'all', r: 'remotes', v: 'verbose', l: 'list', f: 'force' },
+    bool: ['delete', 'force-delete', 'move', 'force-move', 'all', 'remotes', 'verbose', 'list', 'show-current', 'force', 'merged', 'no-merged', 'unset-upstream'],
+    value: ['set-upstream-to'],
+    alias: { d: 'delete', D: 'force-delete', m: 'move', M: 'force-move', a: 'all', r: 'remotes', v: 'verbose', l: 'list', f: 'force', u: 'set-upstream-to' },
   })
   const repo = requireRepo(ctx)
+  const upstream = last(a.values['set-upstream-to'])
+  if (upstream) {
+    setUpstream(ctx, repo, upstream, a.positional[0])
+    return
+  }
+  if (a.flags['unset-upstream']) {
+    const b = a.positional[0] ?? currentBranch(repo)
+    if (!b || !repo.config[`branch.${b}.remote`]) throw fatal(`branch '${b}' has no upstream information`)
+    delete repo.config[`branch.${b}.remote`]
+    delete repo.config[`branch.${b}.merge`]
+    return
+  }
   const cur = currentBranch(repo)
   const head = headHash(repo)
 
@@ -243,6 +257,7 @@ export function switchCmd(ctx: Ctx, args: string[]) {
     const already = currentBranch(repo) === name
     switchTo(ctx, repo, { type: 'branch', name }, name)
     if (!already) print(ctx, `Switched to branch '${name}'`)
+    for (const line of trackingInfo(repo) ?? []) print(ctx, line)
     return
   }
   if (trackRemote(ctx, repo, name)) {

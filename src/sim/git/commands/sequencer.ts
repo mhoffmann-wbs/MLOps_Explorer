@@ -248,17 +248,28 @@ export function rebase(ctx: Ctx, args: string[]) {
 
   if (a.flags.interactive) throw new Fail("error: interactive rebase ('git rebase -i') is not supported in this simulation", 1)
   if (repo.op) throw fatal(`a ${repo.op.kind} is in progress; finish it with --continue or --abort first`)
-  const upstreamArg = a.positional[0]
+  let upstreamArg = a.positional[0]
   if (!upstreamArg) {
-    throw new Fail('fatal: There is no tracking information for the current branch.\nPlease specify which branch you want to rebase against.', 128)
+    const branch = currentBranch(repo)
+    const remote = branch ? repo.config[`branch.${branch}.remote`] : undefined
+    const ref = branch ? repo.config[`branch.${branch}.merge`] : undefined
+    if (!remote || !ref) {
+      throw new Fail('fatal: There is no tracking information for the current branch.\nPlease specify which branch you want to rebase against.', 128)
+    }
+    upstreamArg = `${remote}/${ref.replace(/^refs\/heads\//, '')}`
   }
+  rebaseOnto(ctx, repo, resolveRev(repo, upstreamArg), upstreamArg)
+}
+
+/** The heart of `git rebase <upstream>` (and of `git pull --rebase`). */
+export function rebaseOnto(ctx: Ctx, repo: R, upstream: Hash, label: string) {
+  const m = ctx.machine
   const head = headHash(repo)
-  if (!head) throw fatal(`invalid upstream '${upstreamArg}'`)
+  if (!head) throw fatal(`invalid upstream '${label}'`)
   const s = status(m, repo)
   if (s.unstaged.length || s.unmerged.length) throw new Fail('error: cannot rebase: You have unstaged changes.\nerror: Please commit or stash them.', 1)
   if (s.staged.length) throw new Fail('error: cannot rebase: Your index contains uncommitted changes.\nerror: Please commit or stash them.', 1)
 
-  const upstream = resolveRev(repo, upstreamArg)
   const branch = currentBranch(repo)
   if (isAncestor(repo, upstream, head)) {
     print(ctx, `Current branch ${branch ?? 'HEAD'} is up to date.`)
@@ -271,13 +282,13 @@ export function rebase(ctx: Ctx, args: string[]) {
 
   checkoutTree(m, repo, repo.commits[upstream].tree, 'checkout')
   repo.head = { type: 'detached', hash: upstream }
-  addReflog(repo, upstream, `rebase (start): checkout ${upstreamArg}`)
+  addReflog(repo, upstream, `rebase (start): checkout ${label}`)
   const state: Extract<Operation, { kind: 'rebase' }> = {
     kind: 'rebase',
     branch,
     origHead: head,
     onto: upstream,
-    ontoLabel: upstreamArg,
+    ontoLabel: label,
     current: todo[0] ?? upstream,
     remaining: todo,
   }

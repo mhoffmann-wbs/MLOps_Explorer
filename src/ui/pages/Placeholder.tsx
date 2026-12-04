@@ -1,12 +1,7 @@
 import type { RouteId } from '../routes'
 import './pages.css'
 
-const UPCOMING: Record<Exclude<RouteId, 'overview' | 'workspace'>, { title: string; text: string; milestone: string }> = {
-  github: {
-    title: 'GitHub',
-    text: 'Repositories, forks, pull requests with reviews and line comments, branch protection and secrets.',
-    milestone: 'M4',
-  },
+const UPCOMING: Record<Exclude<RouteId, 'overview' | 'workspace' | 'github'>, { title: string; text: string; milestone: string }> = {
   actions: {
     title: 'GitHub Actions',
     text: 'Edit ci.yml and watch it run: triggers, a job graph with needs, step logs, and checks on pull requests.',
@@ -24,7 +19,7 @@ const UPCOMING: Record<Exclude<RouteId, 'overview' | 'workspace'>, { title: stri
   },
 }
 
-export function Placeholder({ route }: { route: Exclude<RouteId, 'overview' | 'workspace'> }) {
+export function Placeholder({ route }: { route: Exclude<RouteId, 'overview' | 'workspace' | 'github'> }) {
   const page = UPCOMING[route]
   return (
     <section className="card placeholder">

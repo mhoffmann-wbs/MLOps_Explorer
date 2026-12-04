@@ -1,3 +1,4 @@
+import { describeAction } from '../../sim/github/actions'
 import type { Session } from '../../sim/session'
 
 interface Props {
@@ -8,7 +9,9 @@ interface Props {
 const label = (session: Session, i: number) => {
   const step = session.snapshots[i].step
   if (!step) return 'start'
-  return 'command' in step ? step.command : `✎ saved ${step.edit.slice(step.edit.lastIndexOf('/') + 1)}`
+  if ('command' in step) return step.command
+  if ('github' in step) return `🌐 ${describeAction(step.actor, step.github)}`
+  return `✎ saved ${step.edit.slice(step.edit.lastIndexOf('/') + 1)}`
 }
 
 export function TimeMachine({ session, rewindTo }: Props) {

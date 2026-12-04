@@ -1,12 +1,17 @@
 // A workspace session: every step (command or editor save) produces a snapshot. The time machine moves a cursor
 // over them; a new step after rewinding drops the "future". Because the engine is deterministic, a session can be
 // stored as its list of steps and rebuilt by replaying them.
-import type { MissionState } from './missions/types'
+import { applyGithub, describeAction, type GhAction } from './github/actions'
+import { react } from './missions/bots'
+import type { Bot, MissionState } from './missions/types'
 import type { OutputLine, SimEvent } from './types'
 import { exec, prompt, saveFile } from './world'
 
 /** A serialisable step: a command line, or an editor save with the full file content. */
-export type SessionStep = { machine: string; command: string } | { machine: string; edit: string; content: string }
+export type SessionStep =
+  | { machine: string; command: string }
+  | { machine: string; edit: string; content: string }
+  | { machine: string; actor: string; github: GhAction }
 
 export interface Snapshot {
   state: MissionState
@@ -30,12 +35,14 @@ export function startSession(start: MissionState): Session {
 
 export const current = (s: Session): Snapshot => s.snapshots[s.cursor]
 
-function applySessionStep(state: MissionState, step: SessionStep): Snapshot {
+function applySessionStep(state: MissionState, step: SessionStep, bots?: Bot[]): Snapshot {
   const machine = state.world.machines[step.machine]
+  let snap: Snapshot
   if ('command' in step) {
     const r = exec(state.world, step.machine, step.command)
-    return {
+    snap = {
       state: {
+        ...state,
         world: r.world,
         history: [...state.history, { machine: step.machine, line: step.command, exitCode: r.exitCode, output: r.output.map((l) => l.text).join('\n') }],
       },
@@ -45,21 +52,36 @@ function applySessionStep(state: MissionState, step: SessionStep): Snapshot {
       events: r.events,
       exitCode: r.exitCode,
     }
+  } else if ('github' in step) {
+    const r = applyGithub(state.world, step.actor, step.github)
+    const line = describeAction(step.actor, step.github)
+    snap = {
+      state: { ...state, world: r.world, history: [...state.history, { machine: 'github', line, exitCode: r.error ? 1 : 0, output: r.error ?? '' }] },
+      step,
+      prompt: '',
+      output: r.error ? [{ text: r.error, tone: 'err' }] : [],
+      events: r.events,
+      exitCode: r.error ? 1 : 0,
+    }
+  } else {
+    const path = step.edit.startsWith('/') ? step.edit : `${machine.cwd}/${step.edit}`
+    snap = {
+      state: { ...state, world: saveFile(state.world, step.machine, path, step.content) },
+      step,
+      prompt: prompt(machine),
+      output: [],
+      events: [{ type: 'file-written', machine: step.machine, path }],
+      exitCode: 0,
+    }
   }
-  const path = step.edit.startsWith('/') ? step.edit : `${machine.cwd}/${step.edit}`
-  return {
-    state: { world: saveFile(state.world, step.machine, path, step.content), history: state.history },
-    step,
-    prompt: prompt(machine),
-    output: [],
-    events: [{ type: 'file-written', machine: step.machine, path }],
-    exitCode: 0,
-  }
+  // Teammates react to what the student just did.
+  const reacted = react(snap.state, bots, snap.events)
+  return { ...snap, state: reacted.state, events: [...snap.events, ...reacted.events] }
 }
 
 /** Applies a step at the cursor, discarding any snapshots after it. */
-export function perform(s: Session, step: SessionStep): Session {
-  const snapshots = [...s.snapshots.slice(0, s.cursor + 1), applySessionStep(current(s).state, step)]
+export function perform(s: Session, step: SessionStep, bots?: Bot[]): Session {
+  const snapshots = [...s.snapshots.slice(0, s.cursor + 1), applySessionStep(current(s).state, step, bots)]
   return { snapshots, cursor: snapshots.length - 1 }
 }
 
@@ -71,8 +93,8 @@ export function sessionSteps(s: Session): SessionStep[] {
   return s.snapshots.slice(1).map((snap) => snap.step!)
 }
 
-export function replay(start: MissionState, steps: SessionStep[], cursor?: number): Session {
+export function replay(start: MissionState, steps: SessionStep[], cursor?: number, bots?: Bot[]): Session {
   let s = startSession(start)
-  for (const step of steps) s = perform(s, step)
+  for (const step of steps) s = perform(s, step, bots)
   return cursor === undefined ? s : rewind(s, cursor)
 }

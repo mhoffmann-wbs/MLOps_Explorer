@@ -21,6 +21,7 @@ import {
   worktree,
 } from '../repo'
 import { resolveRev } from '../revparse'
+import { trackingInfo } from '../../github/transport'
 
 // ---- status ----
 
@@ -40,6 +41,11 @@ export function renderStatus(ctx: Ctx, m: Draft<Machine>, repo: Draft<Repo>) {
   else print(ctx, `HEAD detached at ${short(head!)}`, 'err')
 
   if (!head) print(ctx, '\nNo commits yet\n')
+  const tracking = op ? null : trackingInfo(repo)
+  if (tracking) {
+    for (const line of tracking) print(ctx, line)
+    print(ctx)
+  }
 
   if (op?.kind === 'merge') {
     if (s.unmerged.length) {

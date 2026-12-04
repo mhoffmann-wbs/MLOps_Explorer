@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { missionById, sandboxStart } from '../../sim/missions'
 import { goalStatus } from '../../sim/missions/runner'
+import type { GhAction } from '../../sim/github/actions'
 import { current, perform, replay, rewind, sessionSteps, startSession, type Session, type SessionStep } from '../../sim/session'
 
 export type Mode = { kind: 'sandbox' } | { kind: 'mission'; id: string }
@@ -43,11 +44,13 @@ function startFor(mode: Mode) {
   return sandboxStart()
 }
 
+const botsFor = (mode: Mode) => (mode.kind === 'mission' ? missionById(mode.id)?.bots : undefined)
+
 function build(mode: Mode, saved?: { steps: SessionStep[]; cursor: number }): Session {
   const start = startFor(mode)
   if (!saved) return startSession(start)
   try {
-    return replay(start, saved.steps, saved.cursor)
+    return replay(start, saved.steps, saved.cursor, botsFor(mode))
   } catch {
     return startSession(start) // e.g. a mission changed since the steps were stored
   }
@@ -72,8 +75,14 @@ export function useWorkspace(initialMission?: string) {
   const [hints, setHints] = useState<Record<string, number>>(initial.hints)
 
   const mission = mode.kind === 'mission' ? missionById(mode.id) : undefined
-  const machineId = mission?.machine ?? 'you'
+  const bots = mission?.bots
+  const defaultMachine = mission?.machine ?? 'you'
+  const [chosenMachine, setMachine] = useState<string | null>(null)
+  // The sandbox can act on GitHub as anyone ("switch hats"); missions act as the student.
+  const [sandboxActor, setActor] = useState('ada')
+  const actor = mission ? (mission.student ?? 'ada') : sandboxActor
   const snap = current(session)
+  const machineId = chosenMachine && snap.state.world.machines[chosenMachine] ? chosenMachine : defaultMachine
   const goals = useMemo(() => (mission ? goalStatus(mission, snap.state) : []), [mission, snap])
   const solved = !!mission && goals.length > 0 && goals.every((g) => g.done)
   // A mission counts as completed once all goals were met at some point.
@@ -88,10 +97,20 @@ export function useWorkspace(initialMission?: string) {
     save({ mode, sessions: sessions.current, completed, hints })
   }, [mode, session, completed, hints])
 
-  const run = useCallback((command: string) => setSession((s) => perform(s, { machine: machineId, command })), [machineId])
+  const run = useCallback((command: string) => setSession((s) => perform(s, { machine: machineId, command }, bots)), [machineId, bots])
   const saveFile = useCallback(
-    (path: string, content: string) => setSession((s) => perform(s, { machine: machineId, edit: path, content })),
-    [machineId],
+    (path: string, content: string) => setSession((s) => perform(s, { machine: machineId, edit: path, content }, bots)),
+    [machineId, bots],
+  )
+  /** Does something on github.com; returns GitHub's refusal message, if any. */
+  const github = useCallback(
+    (action: GhAction): string | undefined => {
+      const next = perform(session, { machine: machineId, actor, github: action }, bots)
+      setSession(next)
+      const out = current(next).output[0]
+      return current(next).exitCode ? out?.text : undefined
+    },
+    [session, machineId, actor, bots],
   )
   const rewindTo = useCallback((i: number) => setSession((s) => rewind(s, i)), [])
 
@@ -100,6 +119,7 @@ export function useWorkspace(initialMission?: string) {
       // Keep the current session (and any completion) stored, then open the other one.
       sessions.current = { ...sessions.current, [keyOf(mode)]: { steps: sessionSteps(session), cursor: session.cursor } }
       setStoredCompleted(completed)
+      setMachine(null)
       setModeState(next)
       setSession(build(next, sessions.current[keyOf(next)]))
     },
@@ -119,6 +139,10 @@ export function useWorkspace(initialMission?: string) {
     mode,
     mission,
     machineId,
+    setMachine,
+    actor,
+    setActor,
+    github,
     session,
     snap,
     world: snap.state.world,

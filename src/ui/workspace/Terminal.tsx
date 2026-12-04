@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { describeAction } from '../../sim/github/actions'
 import type { Snapshot } from '../../sim/session'
 import type { Machine } from '../../sim/types'
 import { relative } from '../../sim/util/path'
@@ -20,13 +21,16 @@ interface Props {
   draft: Draft
   setDraft: (d: Draft) => void
   onRun: (line: string) => void
+  /** All machines; tabs appear when there is more than one. */
+  machines: Machine[]
+  setMachine: (id: string) => void
   showButtons: boolean
   setShowButtons: (b: boolean) => void
   /** When rewound, running a command discards later steps. */
   rewound: boolean
 }
 
-export function Terminal({ machine, snapshots, draft, setDraft, onRun, showButtons, setShowButtons, rewound }: Props) {
+export function Terminal({ machine, snapshots, draft, setDraft, onRun, machines, setMachine, showButtons, setShowButtons, rewound }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [historyPos, setHistoryPos] = useState<number | null>(null)
@@ -90,9 +94,19 @@ export function Terminal({ machine, snapshots, draft, setDraft, onRun, showButto
     <div className="terminal">
       <div className="term-head">
         <span className="term-title">Terminal</span>
-        <span className="muted term-machine">{machine.label}</span>
+        {machines.length > 1 ? (
+          <span className="term-machine machine-tabs" role="tablist">
+            {machines.map((m) => (
+              <button key={m.id} role="tab" aria-selected={m.id === machine.id} className={m.id === machine.id ? 'active' : ''} onClick={() => setMachine(m.id)}>
+                💻 {m.label}
+              </button>
+            ))}
+          </span>
+        ) : (
+          <span className="muted term-machine">{machine.label}</span>
+        )}
         <label className="toggle">
-          <input type="checkbox" checked={showButtons} onChange={(e) => setShowButtons(e.target.checked)} /> command buttons
+          <input type="checkbox" checked={showButtons} onChange={(e) => setShowButtons(e.target.checked)} /> buttons
         </label>
       </div>
       {showButtons && (
@@ -124,8 +138,10 @@ export function Terminal({ machine, snapshots, draft, setDraft, onRun, showButto
               ))}
             </div>
           ) : (
-            <div key={i} className="term-line muted">
-              ✎ saved {s.step && 'edit' in s.step ? relative(machine.cwd, s.step.edit) : ''} in the editor
+            <div key={i} className={`term-line ${s.exitCode ? 'tone-err' : 'muted'}`}>
+              {s.step && 'github' in s.step
+                ? `🌐 on GitHub: ${describeAction(s.step.actor, s.step.github)}${s.exitCode ? ` (refused: ${s.output[0]?.text})` : ''}`
+                : `✎ saved ${s.step && 'edit' in s.step ? relative(machine.cwd, s.step.edit) : ''} in the editor`}
             </div>
           ),
         )}

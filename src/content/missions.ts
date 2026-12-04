@@ -89,6 +89,71 @@ export const MISSION_TEXT: Record<string, MissionText> = {
     ],
     success: 'Rebase, cherry-pick, tags and detached HEAD: the tools for a tidy, readable history.',
   },
+  'github-1-keys': {
+    intro: [
+      'Your project deserves a home on GitHub, so that it is backed up and others can work on it. First, GitHub needs a way to know it is really you when your laptop connects.',
+      'You will create an SSH key pair: a private key that never leaves your laptop, and a public key that you give to GitHub. When you connect, your laptop proves it holds the private key, with no password involved.',
+    ],
+    hints: [
+      'Check whether you already have keys: `ls ~/.ssh` (an error here just means: not yet).',
+      'Create a pair with `ssh-keygen -t ed25519 -C "ada@example.com"`. It writes two files: `id_ed25519` (private, keep it secret) and `id_ed25519.pub` (public).',
+      'Show the public key with `cat ~/.ssh/id_ed25519.pub`, then in the GitHub view open **Settings → SSH keys**, paste it and save. Paste the .pub content, never the private key!',
+      'Test the connection with `ssh -T git@github.com`. "Hi ada! You\'ve successfully authenticated" means it worked. (ssh still exits with code 1, because GitHub does not offer a shell.)',
+    ],
+    success: 'GitHub now recognises your laptop. From here on, push and pull work without passwords.',
+  },
+  'github-2-publish-clone': {
+    intro: [
+      'There are two ways a project and GitHub meet. Workflow A: you already have a local project and publish it. Workflow B: the project is on GitHub and you clone it.',
+      'Publish your weather-cleaner to a new GitHub repository. Then put it where it is actually needed: the club\'s weather-station Raspberry Pi, which clones it. Use the machine tabs above the terminal to switch to the Pi.',
+    ],
+    hints: [
+      'In the GitHub view, choose **New repository**, name it `weather-cleaner` and leave it empty: no README, so its history does not clash with yours.',
+      'Connect your local repository: `git remote add origin git@github.com:ada/weather-cleaner.git`, check with `git remote -v`.',
+      'Push and set the upstream at the same time: `git push -u origin main`. Afterwards `git status` tells you whether you are ahead of or behind `origin/main`.',
+      'Switch to the Pi tab. It has no SSH key, but reading a public repository works over HTTPS: `git clone https://github.com/ada/weather-cleaner.git`, then `cd weather-cleaner` and `ls`.',
+    ],
+    success: 'Published and cloned. For your next new project, try creating it on GitHub first and cloning it: the easiest start of all.',
+  },
+  'github-3-team-rhythm': {
+    intro: [
+      'Robin from the club now works on the project too. The rhythm of teamwork is: pull before you start, push when a piece of work is done.',
+      'Add a "Forecast" section at the end of the README and commit it. Meanwhile Robin is busy too… When git refuses your push, follow its advice: pull, decide how to combine your work, resolve the conflict, and push.',
+    ],
+    hints: [
+      'Edit `README.md` in the editor (add a `## Forecast` section at the end), then `git commit -am "docs: explain the forecast"` and `git push`.',
+      'The push is rejected: GitHub has a commit (Robin\'s) that you do not have. `git pull` fetches it, but stops: your branches have diverged and git wants you to choose how to combine them.',
+      'For teams, merging is the safe default: `git config --global pull.rebase false`. Then `git pull` again. Both of you added a section at the end of the README, so there is a conflict.',
+      'Keep both sections (the "Keep both" button helps), then `git add README.md`, `git commit` and `git push`. Robin can now pull your merge.',
+    ],
+    success: 'Rejected push → pull → resolve → push: the everyday rhythm of working on a team. Conflicts are normal, not errors.',
+  },
+  'github-4-contributor': {
+    intro: [
+      'Kai maintains the original weather-cleaner, and you would like to improve it. You cannot push to Kai\'s repository, but you can fork it: your own copy on GitHub, where you can push freely.',
+      'Propose two improvements, each on its own branch and in its own pull request. Kai will review them. Respond to the review, then bring Kai\'s updated main back into your local copy.',
+    ],
+    hints: [
+      'In the GitHub view, open `kai/weather-cleaner` and press **Fork**. Then clone *your* fork: `git clone git@github.com:ada/weather-cleaner.git` and `cd weather-cleaner`.',
+      'One change per branch: `git switch -c docs/usage`, edit, commit, `git push -u origin docs/usage`. GitHub then offers **Compare & pull request**: open it against Kai\'s main.',
+      'Go back with `git switch main` and start the second branch, e.g. `git switch -c feature/station-summary` with a small new function. Push it and open a second pull request.',
+      'Kai asks for a change on the second PR. Commit the fix on the *same* branch and `git push`: the PR updates itself. Finally: `git remote add upstream git@github.com:kai/weather-cleaner.git` and `git pull upstream main`.',
+    ],
+    success: 'Fork → branch → change → push → pull request → review → merge → sync: the open-source workflow, start to finish.',
+  },
+  'github-5-maintainer': {
+    intro: [
+      'Now you are the maintainer. Noor has forked your repository and sent three pull requests. Your job: review them carefully and handle each one professionally.',
+      'Merge what is good, request changes (with a comment on the exact line) where something should improve, and close what is not needed, always with a friendly explanation. Then update your local copy.',
+    ],
+    hints: [
+      'Open **Pull requests** in the GitHub view. Look at each PR\'s **Files changed** tab before deciding.',
+      'PR #2 leaves a debug `print` in the code and has no docstring. Click a line\'s **+** to comment on it, then **Review changes → Request changes**.',
+      'PR #1 is good: approve it and merge it. PR #3 adds the same thing as #1: close it with a comment that explains why.',
+      'Noor fixes #2 after your review. Check the new commit, approve and merge it. Then `git pull` locally: your laptop does not know about merges on GitHub until you pull.',
+    ],
+    success: 'Merged, requested changes, closed with care, and synced. That is what good maintainers do.',
+  },
 }
 
 export const SANDBOX_TEXT = {

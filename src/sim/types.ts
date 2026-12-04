@@ -107,12 +107,99 @@ export interface Machine {
   globalConfig: Record<string, string>
 }
 
+// ---- GitHub ----
+
+export interface GhUser {
+  login: string
+  name: string
+  email: string
+  /** Registered public keys (the full `ssh-ed25519 AAAA… comment` line). */
+  sshKeys: { title: string; key: string; added: number }[]
+}
+
+export interface BranchProtection {
+  /** Changes must go through a pull request (direct pushes are rejected). */
+  requirePullRequest: boolean
+  requiredApprovals: number
+  /** Status checks (CI) must pass before merging. */
+  requireChecks: boolean
+}
+
+export interface GhRepo {
+  owner: string
+  name: string
+  description: string
+  private: boolean
+  /** `owner/name` of the repository this one was forked from. */
+  forkOf: string | null
+  defaultBranch: string
+  commits: Record<Hash, Commit>
+  branches: Record<string, Hash>
+  tags: Record<string, Tag>
+  collaborators: string[]
+  protection: Record<string, BranchProtection>
+  secrets: Record<string, { value: string; updated: number }>
+  /** Push log, newest last (drives the "Compare & pull request" banner and the activity feed). */
+  pushes: { branch: string; actor: string; time: number }[]
+}
+
+export interface LineComment {
+  path: string
+  /** Line number in the new version of the file. */
+  line: number
+  body: string
+}
+
+export type ReviewState = 'approved' | 'changes_requested' | 'commented'
+
+export type PrEvent =
+  | { type: 'comment'; author: string; body: string; time: number }
+  | { type: 'review'; author: string; state: ReviewState; body: string; comments: LineComment[]; time: number }
+  | { type: 'commits'; author: string; hashes: Hash[]; time: number }
+  | { type: 'closed' | 'reopened' | 'merged' | 'head-deleted'; author: string; time: number }
+
+export type MergeMethod = 'merge' | 'squash' | 'rebase'
+
+export interface PullRequest {
+  /** Base repository, `owner/name`. */
+  repo: string
+  number: number
+  title: string
+  body: string
+  author: string
+  base: string
+  head: { repo: string; branch: string }
+  state: 'open' | 'closed' | 'merged'
+  created: number
+  merge?: { commit: Hash; method: MergeMethod; by: string; time: number }
+  timeline: PrEvent[]
+}
+
+export interface GitHub {
+  users: Record<string, GhUser>
+  /** Keyed by `owner/name`. */
+  repos: Record<string, GhRepo>
+  pulls: PullRequest[]
+}
+
+/** Something a teammate (bot) or GitHub did that the student should notice. */
+export interface Notice {
+  time: number
+  actor: string
+  text: string
+  /** Where to look, e.g. `ada/weather-cleaner/pull/2`. */
+  link?: string
+}
+
 export interface World {
   /** Seconds since the Unix epoch. Advances by a fixed step per command, so hashes and dates are deterministic. */
   clock: number
   /** Next commit sequence number. */
   seq: number
   machines: Record<string, Machine>
+  github: GitHub
+  /** Activity feed of things done by others, newest last. */
+  notices: Notice[]
 }
 
 export type Tone = 'out' | 'err' | 'hint' | 'add' | 'del' | 'hunk' | 'meta' | 'ok' | 'muted'
@@ -136,6 +223,10 @@ export type SimEvent =
   | { type: 'file-written' | 'file-deleted'; machine: string; path: string }
   | { type: 'open-editor'; machine: string; path: string }
   | { type: 'clear'; machine: string }
+  | { type: 'pushed'; repo: string; branch: string; from: Hash | null; to: Hash | null; actor: string }
+  | { type: 'fetched'; machine: string; repo: string }
+  | { type: 'gh'; action: string; repo: string; actor: string; pr?: number }
+  | { type: 'notice'; notice: Notice }
 
 export interface CommandResult {
   world: World

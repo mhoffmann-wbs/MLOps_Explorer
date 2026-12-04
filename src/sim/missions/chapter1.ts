@@ -18,7 +18,7 @@ import {
 } from './runner'
 import type { Mission, MissionState } from './types'
 
-const COMMITTED_BASE = [
+export const COMMITTED_BASE = [
   'git init',
   { edit: '.gitignore', content: GITIGNORE },
   'git add .gitignore README.md requirements.txt',
