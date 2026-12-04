@@ -108,27 +108,30 @@ export function useWorkspace(initialMission?: string) {
     [machineId, bots],
   )
   /** Does something on github.com; returns GitHub's refusal message, if any. */
-  const github = useCallback(
-    (action: GhAction): string | undefined => {
-      if (viewAs !== actor)
-        return `You are looking at GitHub as @${viewAs}. In this mission @${viewAs} is played by a scripted teammate, so you can look around but not act. Switch back to @${actor} to continue.`
-      const next = perform(session, { machine: machineId, actor, github: action }, bots)
+  // Website actions return their result synchronously, and one click may do several (fork, then commit to the fork):
+  // each must build on the previous one, not on the session of the last render.
+  const latest = useRef(session)
+  useEffect(() => {
+    latest.current = session
+  }, [session])
+  const performNow = useCallback(
+    (step: SessionStep): string | undefined => {
+      const next = perform(latest.current, step, bots)
+      latest.current = next
       setSession(next)
-      const out = current(next).output[0]
-      return current(next).exitCode ? out?.text : undefined
+      return current(next).exitCode ? current(next).output[0]?.text : undefined
     },
-    [session, machineId, actor, viewAs, bots],
+    [bots],
+  )
+  const github = useCallback(
+    (action: GhAction): string | undefined =>
+      viewAs !== actor
+        ? `You are looking at GitHub as @${viewAs}. In this mission @${viewAs} is played by a scripted teammate, so you can look around but not act. Switch back to @${actor} to continue.`
+        : performNow({ machine: machineId, actor, github: action }),
+    [performNow, machineId, actor, viewAs],
   )
   /** Does something on the registry website; returns its refusal message, if any. */
-  const hub = useCallback(
-    (action: HubAction): string | undefined => {
-      const next = perform(session, { machine: machineId, actor, hub: action }, bots)
-      setSession(next)
-      const out = current(next).output[0]
-      return current(next).exitCode ? out?.text : undefined
-    },
-    [session, machineId, actor, bots],
-  )
+  const hub = useCallback((action: HubAction): string | undefined => performNow({ machine: machineId, actor, hub: action }), [performNow, machineId, actor])
   const rewindTo = useCallback((i: number) => setSession((s) => rewind(s, i)), [])
   /** Any prepared step (the presenter plays a mission's reference solution with it). */
   const performStep = useCallback((step: SessionStep) => setSession((s) => perform(s, step, bots)), [bots])

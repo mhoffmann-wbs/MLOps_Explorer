@@ -12,12 +12,14 @@ type Props = Pick<GhProps, 'actor' | 'act' | 'go'> & {
   mode: EditMode
   /** Directory the new file is created in. */
   dir: string
+  /** Set when the user cannot write to `repo`: the change goes to a new branch in this fork (created first if needed). */
+  fork?: { repo: string; exists: boolean }
   onDone: () => void
   onCancel: () => void
 }
 
 /** github.com's web editor: a text area, then the "Commit changes" dialog. */
-export function FileEditor({ actor, act, go, repo, baseRepo, branch, mode, dir, onDone, onCancel }: Props) {
+export function FileEditor({ actor, act, go, repo, baseRepo, branch, mode, dir, fork, onDone, onCancel }: Props) {
   const [path, setPath] = useState(mode.kind === 'new' ? (dir ? dir + '/' : '') : mode.path)
   const [content, setContent] = useState(mode.kind === 'edit' ? mode.content : '')
   const [dialog, setDialog] = useState(mode.kind === 'delete')
@@ -25,19 +27,27 @@ export function FileEditor({ actor, act, go, repo, baseRepo, branch, mode, dir, 
   const [message, setMessage] = useState(defaultMessage(mode, path))
   const [touched, setTouched] = useState(false)
   const [description, setDescription] = useState('')
-  const [target, setTarget] = useState<'direct' | 'branch'>('direct')
+  const [target, setTarget] = useState<'direct' | 'branch'>(fork ? 'branch' : 'direct')
   const [newBranch, setNewBranch] = useState(`${actor}-patch-1`)
 
   const msg = touched ? message : defaultMessage(mode, path)
   const cleanPath = path.trim().replace(/^\/+/, '')
   const pathOk = mode.kind !== 'new' || (cleanPath !== '' && !cleanPath.endsWith('/'))
+  // As on github.com, there is nothing to commit until the file differs.
+  const changed = mode.kind !== 'edit' || content !== mode.content
 
   const commit = () => {
     const full = description.trim() ? `${msg.trim()}\n\n${description.trim()}` : msg.trim()
     const toBranch = target === 'branch'
+    // Like github.com: without write access the change is proposed from a branch in your fork.
+    if (fork && !fork.exists) {
+      const forkErr = act({ type: 'fork', repo })
+      if (forkErr) return setError(forkErr)
+    }
+    const into = fork?.repo ?? repo
     const err = act({
       type: 'edit-file',
-      repo,
+      repo: into,
       branch: toBranch ? newBranch.trim() : branch,
       ...(toBranch ? { from: branch } : {}),
       path: mode.kind === 'new' ? cleanPath : mode.path,
@@ -46,7 +56,7 @@ export function FileEditor({ actor, act, go, repo, baseRepo, branch, mode, dir, 
     })
     if (err) return setError(err)
     if (toBranch) {
-      go({ kind: 'compare', repo: baseRepo, base: branch, head: { repo, branch: newBranch.trim() } } satisfies GhPage)
+      go({ kind: 'compare', repo: fork ? repo : baseRepo, base: branch, head: { repo: into, branch: newBranch.trim() } } satisfies GhPage)
     } else onDone()
   }
 
@@ -72,13 +82,20 @@ export function FileEditor({ actor, act, go, repo, baseRepo, branch, mode, dir, 
           Cancel changes
         </button>
         {mode.kind !== 'delete' && (
-          <button className="btn small primary" disabled={!pathOk} onClick={() => setDialog(true)}>
+          <button className="btn small primary" disabled={!pathOk || !changed} onClick={() => setDialog(true)}>
             Commit changes…
           </button>
         )}
       </div>
       {mode.kind !== 'delete' && (
         <textarea className="gh-textarea" spellCheck={false} value={content} onChange={(e) => setContent(e.target.value)} aria-label="File content" />
+      )}
+      {fork && (
+        <p className="gh-note gh-fork-note">
+          You are making changes in a project you don’t have write access to. Submitting a change will write it to a new branch in your fork{' '}
+          <b>{fork.repo}</b>
+          {fork.exists ? '' : ' (GitHub creates the fork for you)'}, so you can send a pull request.
+        </p>
       )}
       {mode.kind === 'delete' && <p className="muted gh-note">Deleting a file is a commit like any other: it can be undone later with a revert.</p>}
       {dialog && (
@@ -100,16 +117,18 @@ export function FileEditor({ actor, act, go, repo, baseRepo, branch, mode, dir, 
               Extended description (optional)
               <textarea rows={3} placeholder="Add an optional extended description…" value={description} onChange={(e) => setDescription(e.target.value)} />
             </label>
-            <label className="gh-check">
-              <input type="radio" name="gh-target" checked={target === 'direct'} onChange={() => setTarget('direct')} />
-              <span>
-                Commit directly to the <code>{branch}</code> branch
-              </span>
-            </label>
+            {!fork && (
+              <label className="gh-check">
+                <input type="radio" name="gh-target" checked={target === 'direct'} onChange={() => setTarget('direct')} />
+                <span>
+                  Commit directly to the <code>{branch}</code> branch
+                </span>
+              </label>
+            )}
             <label className="gh-check">
               <input type="radio" name="gh-target" checked={target === 'branch'} onChange={() => setTarget('branch')} />
               <span>
-                Create a <b>new branch</b> for this commit and start a pull request
+                Create a <b>new branch</b> {fork ? <>in your fork <b>{fork.repo}</b> </> : null}for this commit and start a pull request
               </span>
             </label>
             {target === 'branch' && (

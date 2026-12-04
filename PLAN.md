@@ -305,7 +305,7 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 - Remotes, clone/fetch/pull (strategies)/push (rejections, `-u`, delete branch), SSH key state, forks + `upstream`.
 - GitHub look-alike UI: repo, branches, compare banner, PRs (conversation, commits, files changed, line comments, reviews, merge methods, close), branch protection, secrets settings.
 - Bot framework (event-driven scripts) + Ch. 2 missions with tests.
-- Done. Notes: the GitHub "browser" lives inside the workspace (💻 Laptop / 🌐 GitHub switch; the top-level GitHub tab opens that view). Teammates are bots (Robin, Kai, Noor), so in missions "switching hats" is read-only (`Mission.hats`: view GitHub as Kai or Noor); the sandbox can act as any user. PR checks came with M6. Added after M8: `git branch -vv`, `git remote show`, and editing files on github.com (edit, create, delete; commit to the branch or to a new branch + pull request; branch protection enforced).
+- Done. Notes: the GitHub "browser" lives inside the workspace (💻 Laptop / 🌐 GitHub switch; the top-level GitHub tab opens that view). Teammates are bots (Robin, Kai, Noor), so in missions "switching hats" is read-only (`Mission.hats`: view GitHub as Kai or Noor); the sandbox can act as any user. PR checks came with M6. Added after M8: `git branch -vv`, `git remote show`, and editing files on github.com (edit, create, delete; commit to the branch or to a new branch + pull request; branch protection enforced; without write access the change goes to a branch in your fork, which GitHub creates if needed).
 
 ### M5: Tools (`src/sim/tools/`) ✅
 - python/pip/conda simulators, ruff (lint + format), pytest (discovery, behaviour checks, markers, coverage) as described in "Tool simulation"; pre-commit hook.
@@ -320,7 +320,7 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 ### M7: Docker ✅
 - Dockerfile parser, build context + `.dockerignore`, layer cache keys, multi-stage, image sizes, containers/volumes/`-it` shell, compose subset, registry + `docker login/push/pull`, `docker/build-push-action` integration in CI.
 - Docker UI. Ch. 5 + Ch. 6 missions with tests.
-- Done. Notes: builds run each instruction on a build machine through the real `exec()` (so `pip install` failures fail the build); layers are file + package diffs, cache keys chain parent + instruction + copied content; containers run on their own `fs` machine with bind mounts synced back to the host; `docker run -it … sh` attaches the terminal (`Machine.attached`). The registry is a Docker Hub look-alike (`World.registry`, website actions in `src/sim/docker/hub.ts`, a `hub` step type next to `github`); CI's `docker/*` actions build on the runner and carry registry changes back into the world. Missions can use `{ command: (s) => string }` steps for commands that depend on state (a fresh token). Not supported (each says so): `--password-stdin` and pipes, `--mount`/`--network`/`--env-file`, `docker network/cp/commit/save`, registries other than Docker Hub, compose beyond up/down/ps/logs/build/start/stop/run.
+- Done. Notes: builds run each instruction on a build machine through the real `exec()` (so `pip install` failures fail the build); layers are file + package diffs, cache keys chain parent + instruction + copied content; containers run on their own `fs` machine with bind mounts synced back to the host; `docker run -it … sh` attaches the terminal (`Machine.attached`). The registry is a Docker Hub look-alike (`World.registry`, website actions in `src/sim/docker/hub.ts`, a `hub` step type next to `github`); CI's `docker/*` actions build on the runner and carry registry changes back into the world. Missions can use `{ command: (s) => string }` steps for commands that depend on state (a fresh token). Later: `USER` (with `-u` and `whoami`) and `LABEL` are modelled in the image config. Not supported (each says so): `--password-stdin` and pipes, `--mount`/`--network`/`--env-file`, `docker network/cp/commit/save`, registries other than Docker Hub, compose beyond up/down/ps/logs/build/start/stop/run.
 
 ### M8: Overview map, content & presenter ✅
 - Landing flow chart with animated packets driven by events, node inspectors, chapter progress.
@@ -330,11 +330,11 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 
 ## Still open
 
-Everything in the plan is built; the "Still open" list after M8 has been worked through (quiz checkpoints during missions, draggable workspace panels, read-only hats, the GitHub web editor, `git branch -vv` / `git remote show`, cheat-sheet examples, presenter narration, lazy-loaded routes, phone layout, deploy). What remains:
+Nothing from the plan or from the post-M8 list is left. Remaining limits, by design:
 
-- **Deliberately without an example** in the cheat sheet: `clear`, and the Dockerfile instructions `ARG`, `USER` and `LABEL` (the simulation shows no effect for them, and faking one would be dishonest).
-- **GitHub web editor**: users without write access cannot "fork and propose changes" from the editor (the buttons explain why); the editor is a plain textarea.
-- **Verification**: there are still no UI tests in the repository by design. Every mission's reference solution was played through the real UI in a browser (presenter ▶) with all goals ticking and no console errors.
+- **Cheat sheet**: `clear` has no before/after example (it has no visible effect).
+- **Docker users**: `USER`, `-u` and `whoami` use the base image's /etc/passwd (root, daemon, bin, sys, nobody, or a bare numeric uid); `useradd` is not simulated and file permissions are not modelled.
+- **Verification**: no UI tests in the repository by design; every mission's reference solution is played through the real UI in a browser before releases (presenter ▶, all goals must tick, no console errors).
 - **Out of scope on purpose** (each says "not supported in this simulation"): see the notes under M6 and M7.
 
 ## Working agreements

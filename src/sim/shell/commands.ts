@@ -230,7 +230,11 @@ export const SHELL: Record<string, Handler> = {
   mv,
   echo,
   clear: (ctx) => emit(ctx, { type: 'clear', machine: ctx.machine.id }),
-  whoami: (ctx) => print(ctx, ctx.machine.user),
+  // A container running as a numeric uid with no /etc/passwd entry has no user name.
+  whoami: (ctx) => {
+    if (/^\d+$/.test(ctx.machine.user)) throw new Fail(`whoami: cannot find name for user ID ${ctx.machine.user}`, 1)
+    print(ctx, ctx.machine.user)
+  },
   code: openEditor,
   nano: openEditor,
   vim: openEditor,

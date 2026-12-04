@@ -107,6 +107,7 @@ export function run(ctx: Ctx, args: string[]) {
     ports: parsePorts(p.values.publish ?? []),
     autoRemove: p.flags.has('rm'),
     workdir: first(p, 'workdir'),
+    user: first(p, 'user'),
   })
   const detach = p.flags.has('detach')
   const tty = p.flags.has('tty') || p.flags.has('interactive')

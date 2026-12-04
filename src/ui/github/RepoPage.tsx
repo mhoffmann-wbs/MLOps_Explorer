@@ -125,7 +125,10 @@ function CodeTab({ world, actor, act, go, type, page, repo }: Props & { repo: Gh
   const banner = recent[recent.length - 1]
   const baseRepo = repo.forkOf ?? page.repo
   const canEdit = canWrite(repo, actor)
-  const noWrite = `You need write access to ${page.repo} to edit files. Fork the repository to propose changes.`
+  // Without write access, editing goes through your fork (as on github.com).
+  const myFork = Object.values(world.github.repos).find((r) => r.owner === actor && r.forkOf === page.repo)
+  const fork = canEdit ? undefined : { repo: `${actor}/${myFork?.name ?? repo.name}`, exists: !!myFork }
+  const viaFork = 'Fork this repository and propose changes'
 
   if (editing)
     return (
@@ -139,6 +142,7 @@ function CodeTab({ world, actor, act, go, type, page, repo }: Props & { repo: Gh
           branch={branch}
           mode={editing}
           dir={openFile ? (openFile.includes('/') ? openFile.slice(0, openFile.lastIndexOf('/')) : '') : dir}
+          fork={fork}
           onCancel={() => setEditing(null)}
           onDone={() => setEditing(null)}
         />
@@ -177,7 +181,7 @@ function CodeTab({ world, actor, act, go, type, page, repo }: Props & { repo: Gh
         <div className="gh-clone-wrap">
           {!openFile && (
             <span className="gh-add-wrap">
-              <button className="btn small" disabled={!canEdit} title={canEdit ? undefined : noWrite} onClick={() => setAddOpen((o) => !o)}>
+              <button className="btn small" title={canEdit ? undefined : viaFork} onClick={() => setAddOpen((o) => !o)}>
                 Add file ▾
               </button>
               {addOpen && (
@@ -231,8 +235,7 @@ function CodeTab({ world, actor, act, go, type, page, repo }: Props & { repo: Gh
             <span className="gh-file-actions">
               <button
                 className="btn small"
-                disabled={!canEdit}
-                title={canEdit ? 'Edit this file' : noWrite}
+                title={canEdit ? 'Edit this file' : viaFork}
                 aria-label="Edit this file"
                 onClick={() => setEditing({ kind: 'edit', path: openFile, content: tip.tree[openFile] })}
               >
@@ -240,8 +243,7 @@ function CodeTab({ world, actor, act, go, type, page, repo }: Props & { repo: Gh
               </button>
               <button
                 className="btn small"
-                disabled={!canEdit}
-                title={canEdit ? 'Delete this file' : noWrite}
+                title={canEdit ? 'Delete this file' : viaFork}
                 aria-label="Delete this file"
                 onClick={() => setEditing({ kind: 'delete', path: openFile })}
               >

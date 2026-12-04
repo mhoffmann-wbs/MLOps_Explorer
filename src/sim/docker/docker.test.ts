@@ -588,3 +588,45 @@ describe('determinism and helpers for CI', () => {
     expect(exec(pushed.world, 'runner', 'ls').exitCode).toBe(0)
   })
 })
+
+describe('USER and LABEL', () => {
+  const build = (dockerfile: string) => {
+    const s = running({ Dockerfile: dockerfile })
+    s.ok('docker build -t demo .')
+    return s
+  }
+
+  it('runs the container (and later RUN steps) as the USER, if /etc/passwd has it', () => {
+    const s = build('FROM python:3.11-slim\nUSER nobody\nRUN whoami > /built-by.txt\nCMD ["cat", "/built-by.txt"]\n')
+    expect(s.ok('docker run --rm demo')).toBe('nobody')
+    expect(s.ok('docker run --rm demo whoami')).toBe('nobody')
+    expect(s.ok('docker run --rm -u root demo whoami')).toBe('root')
+    expect(JSON.parse(s.ok('docker inspect demo'))[0].Config.User).toBe('nobody')
+  })
+
+  it('refuses an unknown user like Docker, at build time for RUN and at run time', () => {
+    const s = build('FROM python:3.11-slim\nUSER appuser\nCMD ["whoami"]\n')
+    expect(s.fails('docker run --rm demo')).toBe('docker: Error response from daemon: unable to find user appuser: no matching entries in passwd file')
+    expect(s.last!.exitCode).toBe(126)
+    const t = running({ Dockerfile: 'FROM python:3.11-slim\nUSER appuser\nRUN echo hi\n' })
+    expect(t.fails('docker build -t demo .')).toContain('unable to find user appuser: no matching entries in passwd file')
+  })
+
+  it('allows a numeric uid without a name, as Docker does', () => {
+    const s = build('FROM python:3.11-slim\nUSER 1000\nCMD ["whoami"]\n')
+    expect(s.fails('docker run --rm demo')).toContain('whoami: cannot find name for user ID 1000')
+    expect(s.ok('docker run --rm -u 65534 demo whoami')).toBe('nobody')
+  })
+
+  it('stores LABELs in the image config', () => {
+    const s = build('FROM python:3.11-slim\nLABEL maintainer="ada@example.com" version=1.0\nCMD ["python", "--version"]\n')
+    expect(JSON.parse(s.ok('docker inspect demo'))[0].Config.Labels).toEqual({ maintainer: 'ada@example.com', version: '1.0' })
+  })
+
+  it('shows an empty User and no Labels when the Dockerfile sets neither', () => {
+    const s = build('FROM python:3.11-slim\nCMD ["python", "--version"]\n')
+    const doc = JSON.parse(s.ok('docker inspect demo'))[0]
+    expect(doc.Config.User).toBe('')
+    expect(doc.Config.Labels).toBeNull()
+  })
+})

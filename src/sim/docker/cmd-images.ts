@@ -167,7 +167,7 @@ export function inspect(ctx: Ctx, args: string[]) {
         Image: c.image,
         Name: `/${c.name}`,
         Mounts: c.mounts.map((mo) => ({ Type: mo.kind, Source: mo.source, Destination: mo.target, RW: !mo.readOnly })),
-        Config: { Hostname: shortId(c.id), WorkingDir: c.fs.cwd, Cmd: c.command, Image: c.imageRef },
+        Config: { Hostname: shortId(c.id), User: c.fs.user === 'root' ? '' : c.fs.user, WorkingDir: c.fs.cwd, Cmd: c.command, Image: c.imageRef },
         NetworkSettings: { Ports: Object.fromEntries(Object.entries(c.ports).map(([k, v]) => [k, [{ HostIp: '0.0.0.0', HostPort: String(v) }]])) },
       })
     } else if (image) {
@@ -178,7 +178,15 @@ export function inspect(ctx: Ctx, args: string[]) {
         Architecture: 'arm64',
         Os: 'linux',
         Size: image.size,
-        Config: { Cmd: image.config.cmd, Entrypoint: image.config.entrypoint, WorkingDir: image.config.workdir, Env: Object.entries(image.config.env).map(([k, v]) => `${k}=${v}`), ExposedPorts: Object.fromEntries(image.config.exposed.map((e) => [e, {}])) },
+        Config: {
+          User: image.config.user ?? '',
+          Cmd: image.config.cmd,
+          Entrypoint: image.config.entrypoint,
+          WorkingDir: image.config.workdir,
+          Env: Object.entries(image.config.env).map(([k, v]) => `${k}=${v}`),
+          ExposedPorts: Object.fromEntries(image.config.exposed.map((e) => [e, {}])),
+          Labels: image.config.labels ?? null,
+        },
         RootFS: { Type: 'layers', Layers: image.layers.filter((l) => l.size > 0).map((l) => l.id) },
       })
     } else {

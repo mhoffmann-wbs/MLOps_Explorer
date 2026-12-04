@@ -12,7 +12,7 @@ import { basename, join, normalize } from '../util/path'
 import { baseDigest } from './bases'
 import { DockerfileError, expandVars, parseDockerfile, parseKeyValues, splitWords, type Dockerfile, type Instruction, type Stage } from './dockerfile'
 import { formatSize, parseRef, refString, sha64 } from './format'
-import { applyLayerToMachine, diffMachines, ensureEngine, filesSize, imageId, imageMachine, imageSize, packagesFromFiles, resolveImage, tagImage } from './images'
+import { applyLayerToMachine, diffMachines, ensureEngine, filesSize, imageId, imageMachine, imageSize, packagesFromFiles, resolveImage, resolveUser, tagImage, unknownUser } from './images'
 import { globToRegExp, isIgnored, parseDockerignore } from './ignore'
 import { installedBytes } from './packages'
 import { plain, pullImage } from './registry'
@@ -110,7 +110,15 @@ interface StageState {
   allCached: boolean
 }
 
-const cloneConfig = (c: ImageConfig): ImageConfig => ({ workdir: c.workdir, env: { ...c.env }, cmd: c.cmd && [...c.cmd], entrypoint: c.entrypoint && [...c.entrypoint], exposed: [...c.exposed] })
+const cloneConfig = (c: ImageConfig): ImageConfig => ({
+  workdir: c.workdir,
+  env: { ...c.env },
+  cmd: c.cmd && [...c.cmd],
+  entrypoint: c.entrypoint && [...c.entrypoint],
+  exposed: [...c.exposed],
+  ...(c.user !== undefined ? { user: c.user } : {}),
+  ...(c.labels ? { labels: { ...c.labels } } : {}),
+})
 
 const quote = (arg: string) => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`)
 
@@ -192,10 +200,14 @@ function entryFor(src: string, p: string): string | null {
 
 /** Run one RUN on the build machine; the new layer holds the files and packages it changed. */
 function runStep(inst: Instruction, state: StageState, key: string): Layer {
+  const account = resolveUser(state.config.user)
+  if (!account) throw new StepFailure(unknownUser(state.config.user!), [], false)
   const before = machineOf(state)
   const prepared = produce(before, (d) => {
     d.cwd = state.config.workdir
-    d.env = { ...state.config.env, ...state.args, HOME: '/root', HOSTNAME: 'buildkitsandbox' }
+    d.user = account.name
+    d.home = account.home
+    d.env = { ...state.config.env, ...state.args, HOME: account.home, HOSTNAME: 'buildkitsandbox' }
   })
   const world = createWorld([prepared])
   const result = exec(world, prepared.id, runCommand(inst))
@@ -527,6 +539,12 @@ function applyConfig(inst: Instruction, state: StageState, vars: Record<string, 
     }
     case 'ENV':
       for (const [k, v] of Object.entries(parseKeyValues(inst.args))) config.env[k] = expandVars(v, vars)
+      break
+    case 'USER':
+      config.user = expandVars(inst.args.trim(), vars)
+      break
+    case 'LABEL':
+      config.labels = { ...config.labels, ...parseKeyValues(inst.args) }
       break
     case 'EXPOSE':
       for (const p of splitWords(inst.args)) config.exposed.push(p.includes('/') ? p : `${p}/tcp`)

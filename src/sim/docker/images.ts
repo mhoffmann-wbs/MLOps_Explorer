@@ -58,13 +58,33 @@ export interface MachineIdent {
 }
 
 /** The filesystem and Python environment of an image, as a machine a command can run on. */
+/** The accounts in the simulated base images' /etc/passwd (Debian): name → [uid, home]. `useradd` is not simulated. */
+const PASSWD: Record<string, [number, string]> = { root: [0, '/root'], daemon: [1, '/usr/sbin'], bin: [2, '/bin'], sys: [3, '/dev'], nobody: [65534, '/nonexistent'] }
+
+/**
+ * Resolves `USER` / `-u` (`name`, `uid`, `name:group`) against /etc/passwd. A numeric uid without an entry is allowed
+ * (as in Docker) and has no name; an unknown name is `null`.
+ */
+export function resolveUser(spec: string | undefined): { name: string; home: string } | null {
+  const user = (spec ?? 'root').split(':')[0]
+  if (user in PASSWD) return { name: user, home: PASSWD[user][1] }
+  if (/^\d+$/.test(user)) {
+    const known = Object.entries(PASSWD).find(([, [uid]]) => String(uid) === user)
+    return known ? { name: known[0], home: known[1][1] } : { name: user, home: '/' }
+  }
+  return null
+}
+
+export const unknownUser = (spec: string) => `unable to find user ${spec.split(':')[0]}: no matching entries in passwd file`
+
 export function imageMachine(layers: readonly Layer[], config: ImageConfig, ident: MachineIdent): Machine {
+  const account = resolveUser(config.user) ?? { name: config.user!, home: '/' }
   const blank: Machine = {
     id: ident.id,
     label: ident.label,
-    user: 'root',
+    user: account.name,
     host: ident.host,
-    home: '/root',
+    home: account.home,
     cwd: config.workdir,
     oldCwd: config.workdir,
     files: {},
@@ -72,7 +92,7 @@ export function imageMachine(layers: readonly Layer[], config: ImageConfig, iden
     repos: {},
     globalConfig: {},
     isContainer: true,
-    env: { ...config.env, HOME: '/root', HOSTNAME: ident.host },
+    env: { ...config.env, HOME: account.home, HOSTNAME: ident.host },
   }
   return produce(blank, (m) => {
     for (const layer of layers) applyLayer(m, layer)

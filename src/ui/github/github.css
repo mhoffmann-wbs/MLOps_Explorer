@@ -923,3 +923,10 @@ tr:hover .add-comment,
   right: auto;
   left: 0;
 }
+.gh-fork-note {
+  margin: 6px 0;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: var(--accent-soft);
+  border-radius: 6px;
+}

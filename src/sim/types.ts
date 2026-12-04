@@ -307,6 +307,10 @@ export interface ImageConfig {
   cmd: string[] | null
   entrypoint: string[] | null
   exposed: string[]
+  /** `USER`: the user processes run as (absent = root). */
+  user?: string
+  /** `LABEL` key/value metadata. */
+  labels?: Record<string, string>
 }
 
 export interface Image {
