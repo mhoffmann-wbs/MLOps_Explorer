@@ -9,6 +9,11 @@ import { DockerView } from '../docker/DockerView'
 import { RegistryView, type HubPage } from '../registry/RegistryView'
 import { GitHubView } from '../github/GitHubView'
 import { pageFromLink, type GhPage } from '../github/nav'
+import { FlowMap } from '../overview/FlowMap'
+import { eventsToPackets } from '../overview/packets'
+import { PresenterBar } from '../present/PresenterBar'
+import type { Step } from '../../sim/missions/types'
+import { CommitCoach } from './CommitCoach'
 import { MissionPanel } from './MissionPanel'
 import { templateSelection } from './suggestions'
 import { Terminal, type Draft } from './Terminal'
@@ -40,7 +45,16 @@ function useStoredFlag(key: string, initial: boolean): [boolean, (b: boolean) =>
   return [value, set]
 }
 
-export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: string; initialView?: 'laptop' | 'github' | 'actions' | 'docker' }) {
+type View = 'laptop' | 'github' | 'docker' | 'registry' | 'map'
+type Panel = 'graph' | 'trees' | 'terminal' | 'files' | 'main'
+
+interface Props {
+  missionId?: string
+  initialView?: 'laptop' | 'github' | 'actions' | 'docker'
+  present?: boolean
+}
+
+export function Workspace({ missionId, initialView = 'laptop', present = false }: Props) {
   const ws = useWorkspace(missionId)
   const { world, machineId, session } = ws
   const machine = world.machines[machineId]
@@ -54,7 +68,9 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
   }
   const setOpenPath = (path: string | null) => setChosen({ path, at: session.cursor })
   const [showButtons, setShowButtons] = useStoredFlag('mlops-explorer:buttons', true)
-  const [view, setView] = useState<'laptop' | 'github' | 'docker' | 'registry'>(initialView === 'actions' ? 'github' : initialView)
+  const [view, setView] = useState<View>(initialView === 'actions' ? 'github' : initialView)
+  // Presenter mode can blow one panel up to (almost) full screen.
+  const [focus, setFocus] = useState<Panel | null>(null)
   const [ghPage, setGhPage] = useState<GhPage>(() => {
     // The top-level Actions tab opens the Actions tab of the student's own repository (or the GitHub home if there is none yet).
     const mine = initialView === 'actions' ? Object.values(world.github.repos).find((r) => r.owner === ws.actor) : undefined
@@ -77,6 +93,33 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
   const type = (text: string, select = templateSelection(text)) => setDraft({ text, select, nonce: Date.now() })
   const root = repo?.root ?? (isDir(machine, PROJECT_ROOT) ? PROJECT_ROOT : machine.home)
   const visible = useMemo(() => session.snapshots.slice(0, session.cursor + 1), [session])
+  const packets = useMemo(() => eventsToPackets(world, ws.snap.events), [world, ws.snap.events])
+
+  useEffect(() => {
+    if (!focus) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setFocus(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [focus])
+
+  /** After the presenter plays a step, show the view where its effect is visible (unless they chose the map). */
+  const showStep = (step: Step) => {
+    if (view === 'map') return
+    if (typeof step === 'string' || 'command' in step) setView(typeof step === 'string' && /^\s*docker\b/.test(step) ? 'docker' : 'laptop')
+    else if ('github' in step) setView('github')
+    else if ('hub' in step) setView('registry')
+    else if ('edit' in step) {
+      setView('laptop')
+      setOpenPath(step.edit.startsWith('/') ? step.edit : `${machine.cwd}/${step.edit}`)
+    }
+  }
+  const cls = (panel: Panel) => (focus === panel ? ' focused' : '')
+  const enlarge = (panel: Panel) =>
+    present && (
+      <button className="enlarge-btn" onClick={() => setFocus(focus === panel ? null : panel)} title={focus === panel ? 'Back (Esc)' : 'Enlarge this panel'}>
+        {focus === panel ? '✕' : '⤢'}
+      </button>
+    )
 
   return (
     <div className="workspace">
@@ -114,7 +157,8 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
         switchMachine={ws.setMachine}
       />
 
-      <div className={`ws-main view-${view === 'docker' || view === 'registry' ? 'github' : view}`}>
+      <div className={`ws-main view-${view === 'laptop' ? 'laptop' : 'github'}` + (present ? ' presenting' : '')}>
+        {focus && <div className="focus-backdrop" onClick={() => setFocus(null)} />}
         <div className="ws-bar">
           <div className="segmented" role="tablist">
             <button role="tab" aria-selected={view === 'laptop'} className={view === 'laptop' ? 'active' : ''} onClick={() => setView('laptop')}>
@@ -129,7 +173,11 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
             <button role="tab" aria-selected={view === 'registry'} className={view === 'registry' ? 'active' : ''} onClick={() => setView('registry')}>
               📦 Registry
             </button>
+            <button role="tab" aria-selected={view === 'map'} className={view === 'map' ? 'active' : ''} onClick={() => setView('map')}>
+              🗺 Map
+            </button>
           </div>
+          <CommitCoach snap={ws.snap} world={world} />
           {toasts.length > 0 && (
             <div className="toasts">
               {toasts.map((n, i) => (
@@ -141,8 +189,23 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
           )}
         </div>
 
+        {present && (
+          <div className="ws-present">
+            <PresenterBar ws={ws} onStep={showStep} />
+          </div>
+        )}
+
+        {view === 'map' && (
+          <section className={'card ws-github ws-map' + cls('main')}>
+            {enlarge('main')}
+            <FlowMap packets={packets} nonce={session.cursor * 100000 + session.snapshots.length} compact={!present} />
+            <p className="muted ws-map-note">Each command sends packets along the paths it uses. Rewind with the time machine to replay a step.</p>
+          </section>
+        )}
+
         {view === 'github' && (
-          <section className="card ws-github">
+          <section className={'card ws-github' + cls('main')}>
+            {enlarge('main')}
             <GitHubView
               world={world}
               actor={ws.actor}
@@ -156,20 +219,23 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
         )}
 
         {view === 'docker' && (
-          <section className="card ws-github">
+          <section className={'card ws-github' + cls('main')}>
+            {enlarge('main')}
             <DockerView world={world} machineId={machineId} type={type} />
           </section>
         )}
 
         {view === 'registry' && (
-          <section className="card ws-github">
+          <section className={'card ws-github' + cls('main')}>
+            {enlarge('main')}
             <RegistryView world={world} actor={ws.actor} act={ws.hub} type={type} page={hubPage} setPage={setHubPage} />
           </section>
         )}
 
         {view === 'laptop' && (
           <>
-            <section className="card ws-graph">
+            <section className={'card ws-graph' + cls('graph')}>
+              {enlarge('graph')}
               <h2 className="card-title">
                 Commit graph
                 {repo && <span className="muted"> · {repo.head.type === 'branch' ? `on ${repo.head.name}` : 'detached HEAD'}</span>}
@@ -177,14 +243,16 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
               <CommitGraph repo={repo} type={type} />
             </section>
 
-            <section className="card ws-trees">
+            <section className={'card ws-trees' + cls('trees')}>
+              {enlarge('trees')}
               <h2 className="card-title">The three trees</h2>
               <ThreeTrees machine={machine} repo={repo} type={type} open={setOpenPath} />
             </section>
           </>
         )}
 
-        <section className="card ws-terminal">
+        <section className={'card ws-terminal' + cls('terminal')}>
+          {enlarge('terminal')}
           <Terminal
             machine={machine}
             snapshots={visible}
@@ -200,7 +268,8 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
         </section>
 
         {view === 'laptop' && (
-          <section className="card ws-files">
+          <section className={'card ws-files' + cls('files')}>
+            {enlarge('files')}
             <FileExplorer
               machine={machine}
               root={root}

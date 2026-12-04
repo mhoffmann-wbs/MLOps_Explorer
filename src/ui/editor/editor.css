@@ -44,10 +44,6 @@
   gap: 4px;
   align-items: center;
 }
-.btn.small {
-  padding: 2px 8px;
-  font-size: 12px;
-}
 .btn.ours {
   border-color: var(--conflict-ours);
 }

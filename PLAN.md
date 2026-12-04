@@ -4,7 +4,7 @@ Goal: a fully simulated, highly visual playground where students learn git, GitH
 
 ## Status
 
-M1–M7 are done: scaffold, git engine, workspace UI, GitHub simulation, the Python tools (interpreter, pytest, ruff, pip/conda/venv, pre-commit), GitHub Actions and Docker with a registry, with all six chapters playable. Next: M8 (overview map, content, presenter mode).
+M1–M8 are done: scaffold, git engine, workspace UI, GitHub simulation, the Python tools (interpreter, pytest, ruff, pip/conda/venv, pre-commit), GitHub Actions, Docker with a registry, and the overview map, cheat sheet, quizzes, commit coach and presenter mode. All six chapters are playable.
 
 ## Product decisions
 
@@ -326,6 +326,7 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 - Landing flow chart with animated packets driven by events, node inspectors, chapter progress.
 - Explanations for every node and command in `src/content/`, cheat sheet with mini animations, quizzes, conventional-commits coach.
 - Step-by-Step presenter mode (◀ ▶ / arrow keys, narration, large type), responsive polish, README.
+- Done. Notes: the map (`src/content/map.ts`: nodes, edges, inspector text, tour) is hand-made SVG; `src/ui/overview/packets.ts` turns a step's events into packets (a workflow run fans out into its jobs, coloured by result), on the overview ("Play the journey") and in the workspace's 🗺 Map view. The cheat sheet (`src/content/commands.ts`) covers every git subcommand and shell built-in (a test enforces it), docker/compose, the Python tools, Dockerfile instructions and `ci.yml` keys; its examples run in the engine (`src/content/demos.ts`). Quizzes (`src/content/quizzes.ts`) appear in the map inspector and after a mission is solved; `predict` scenarios are replayed in a test to check the answer key. The commit coach (`src/content/commitCoach.ts`) never flags the missions' own commits (tested). Presenter mode zooms the app 1.25×; in a mission ▶ plays the next reference-solution step through the session (so the terminal shows it) and narrates it with `narrate()` from the cheat sheet, ◀ rewinds the time machine; in the sandbox ◀ ▶ walk the time machine; on the overview they run the guided tour.
 
 ## Working agreements
 - Commit at the end of each milestone (or meaningful sub-step).

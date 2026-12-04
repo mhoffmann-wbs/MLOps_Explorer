@@ -1,0 +1,119 @@
+.flow-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--font);
+  user-select: none;
+}
+
+.flow-zone rect {
+  fill: color-mix(in srgb, var(--zone) 6%, transparent);
+  stroke: color-mix(in srgb, var(--zone) 45%, transparent);
+  stroke-dasharray: 5 4;
+}
+.flow-zone text {
+  fill: var(--zone);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.flow-zone.cat-local, .flow-node.cat-local { --zone: var(--cat-local); }
+.flow-zone.cat-github, .flow-node.cat-github { --zone: var(--cat-github); }
+.flow-zone.cat-ci, .flow-node.cat-ci { --zone: var(--cat-ci); }
+.flow-zone.cat-docker, .flow-node.cat-docker { --zone: var(--cat-docker); }
+.flow-zone.cat-registry, .flow-node.cat-registry { --zone: var(--cat-registry); }
+
+.flow-edge path {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1.6;
+  transition: stroke 0.2s, stroke-width 0.2s;
+}
+.flow-arrowhead {
+  fill: var(--text-3);
+}
+.flow-edge.active path {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.flow-edge-label {
+  font-size: 11px;
+  fill: var(--text-2);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  font-weight: 500;
+}
+.flow-edge.active .flow-edge-label {
+  fill: var(--accent);
+  font-weight: 600;
+}
+
+.flow-node {
+  cursor: pointer;
+  outline: none;
+}
+.flow-node rect {
+  fill: var(--surface);
+  stroke: var(--zone);
+  stroke-width: 1.6;
+  transition: fill 0.25s, stroke-width 0.2s;
+}
+.flow-node:hover rect,
+.flow-node:focus-visible rect {
+  fill: color-mix(in srgb, var(--zone) 12%, var(--surface));
+  stroke-width: 2.4;
+}
+.flow-node.selected rect {
+  fill: color-mix(in srgb, var(--zone) 20%, var(--surface));
+  stroke-width: 3;
+}
+.flow-node.hot rect {
+  fill: color-mix(in srgb, var(--zone) 32%, var(--surface));
+  stroke-width: 3;
+}
+.flow-node-label {
+  font-size: 14px;
+  font-weight: 600;
+  fill: var(--text);
+  text-anchor: middle;
+}
+.flow-node-sub {
+  font-size: 10.5px;
+  fill: var(--text-2);
+  text-anchor: middle;
+}
+.flow-map.compact .flow-node-label {
+  font-size: 16px;
+}
+.flow-progress circle {
+  fill: var(--surface-2);
+  stroke: var(--zone);
+}
+.flow-progress text {
+  font-size: 8px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--text-2);
+}
+.flow-progress.complete circle {
+  fill: var(--ok);
+  stroke: var(--ok);
+}
+.flow-progress.complete text {
+  fill: #fff;
+  font-size: 10px;
+}
+
+.flow-packet {
+  stroke: var(--surface);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+.flow-packet.tone-neutral { fill: var(--accent); }
+.flow-packet.tone-ok { fill: var(--ok); }
+.flow-packet.tone-bad { fill: var(--bad); }
+.flow-packet.tone-skipped { fill: var(--text-3); }

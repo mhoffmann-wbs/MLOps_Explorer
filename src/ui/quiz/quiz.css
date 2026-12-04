@@ -1,0 +1,77 @@
+.quiz {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  background: var(--surface);
+}
+.quiz + .quiz {
+  margin-top: 8px;
+}
+.quiz-q {
+  margin: 0 0 8px;
+  font-weight: 500;
+}
+.quiz-badge {
+  margin-right: 6px;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.quiz-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.quiz-choice {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  text-align: left;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.quiz-choice:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.quiz-choice:disabled {
+  cursor: default;
+}
+.quiz-choice.right {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+}
+.quiz-choice.wrong {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, var(--surface));
+}
+.quiz-letter {
+  flex: none;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.quiz-explain {
+  margin: 8px 0 0;
+  font-size: 0.93em;
+}
+.quiz-explain.right b {
+  color: var(--ok);
+}
+.quiz-explain.wrong b {
+  color: var(--bad);
+}
+.link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}

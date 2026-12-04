@@ -176,6 +176,10 @@ pre {
   border-color: var(--accent);
   color: var(--accent);
 }
+.btn.small {
+  padding: 2px 8px;
+  font-size: 12px;
+}
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;

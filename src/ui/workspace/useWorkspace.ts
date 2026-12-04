@@ -29,6 +29,9 @@ function load(): Stored {
   return { mode: { kind: 'sandbox' }, sessions: {}, completed: [], hints: {} }
 }
 
+/** Ids of the missions completed so far (for the overview's progress). */
+export const loadCompleted = (): string[] => load().completed
+
 function save(stored: Stored) {
   try {
     localStorage.setItem(KEY, JSON.stringify(stored))
@@ -124,6 +127,8 @@ export function useWorkspace(initialMission?: string) {
     [session, machineId, actor, bots],
   )
   const rewindTo = useCallback((i: number) => setSession((s) => rewind(s, i)), [])
+  /** Any prepared step (the presenter plays a mission's reference solution with it). */
+  const performStep = useCallback((step: SessionStep) => setSession((s) => perform(s, step, bots)), [bots])
 
   const setMode = useCallback(
     (next: Mode) => {
@@ -164,6 +169,7 @@ export function useWorkspace(initialMission?: string) {
     run,
     saveFile,
     rewindTo,
+    performStep,
     setMode,
     reset,
     revealHint,

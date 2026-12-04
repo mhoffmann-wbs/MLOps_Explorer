@@ -4,7 +4,7 @@
 import { applyHub, describeHubAction, type HubAction } from './docker/hub'
 import { applyGithub, describeAction, type GhAction } from './github/actions'
 import { react } from './missions/bots'
-import type { Bot, MissionState } from './missions/types'
+import type { Bot, MissionState, Step } from './missions/types'
 import type { OutputLine, SimEvent } from './types'
 import { exec, prompt, saveFile } from './world'
 
@@ -99,4 +99,22 @@ export function replay(start: MissionState, steps: SessionStep[], cursor?: numbe
   let s = startSession(start)
   for (const step of steps) s = perform(s, step, bots)
   return cursor === undefined ? s : rewind(s, cursor)
+}
+
+/**
+ * The session step for one step of a mission's scripted sequence, as the student would do it on `machine`
+ * (`null` for a machine switch, which changes no state). Editor saves resolve their path and content now.
+ */
+export function sessionStepFor(state: MissionState, machine: string, step: Step, actor: string): SessionStep | null {
+  if (typeof step === 'string') return { machine, command: step }
+  if ('edit' in step) {
+    const on = step.machine ?? machine
+    const m = state.world.machines[on]
+    const path = step.edit.startsWith('/') ? step.edit : `${m.cwd}/${step.edit}`
+    return { machine: on, edit: path, content: typeof step.content === 'function' ? step.content(m.files[path] ?? '') : step.content }
+  }
+  if ('github' in step) return { machine, actor: step.actor ?? actor, github: typeof step.github === 'function' ? step.github(state) : step.github }
+  if ('hub' in step) return { machine, actor: step.actor ?? actor, hub: typeof step.hub === 'function' ? step.hub(state) : step.hub }
+  if ('command' in step) return { machine, command: step.command(state) }
+  return null
 }

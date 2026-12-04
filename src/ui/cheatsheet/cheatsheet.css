@@ -1,0 +1,343 @@
+/* Sizes are in em so the page scales when presenter mode enlarges the root font. */
+.cheatsheet {
+  max-width: 62em;
+  width: 100%;
+  margin: 0 auto;
+  padding-bottom: 3em;
+}
+.cs-head h2 {
+  margin: 0 0 0.25em;
+}
+.cs-head > p {
+  margin: 0 0 0.9em;
+}
+.cs-search {
+  width: 100%;
+  padding: 0.55em 0.8em;
+  border: 1px solid var(--border);
+  border-radius: 0.6em;
+  background: var(--surface);
+  font-size: 1.05em;
+}
+.cs-search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin: 0.8em 0 0.4em;
+}
+.cs-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 0.2em 0.85em;
+  font-size: 0.95em;
+}
+.cs-chip:hover {
+  border-color: var(--accent);
+}
+.cs-chip.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.cs-count {
+  margin: 0.2em 0 0.8em;
+  font-size: 0.9em;
+}
+.cs-empty-result {
+  padding: 1em 1.2em;
+}
+
+.cs-group {
+  margin-top: 1.4em;
+}
+.cs-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+}
+.cs-card {
+  padding: 0.9em 1.1em;
+  scroll-margin-top: 0.8em;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.cs-highlight {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.cs-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+.cs-usage {
+  font-size: 1.05em;
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.cs-summary {
+  margin: 0.4em 0 0.6em;
+}
+.cs-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cs-flags {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0 0 0.6em;
+  font-size: 0.95em;
+}
+.cs-flags th,
+.cs-flags td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.25em 0.6em 0.25em 0;
+  border-top: 1px solid var(--border);
+}
+.cs-flags th {
+  font-weight: 400;
+  width: 38%;
+  overflow-wrap: anywhere;
+}
+.cs-flags code {
+  color: var(--accent);
+}
+.cs-notes {
+  margin: 0 0 0.7em;
+  padding-left: 1.3em;
+  color: var(--text-2);
+  font-size: 0.95em;
+}
+.cs-notes li + li {
+  margin-top: 0.2em;
+}
+.cs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+.cs-actions .btn {
+  text-decoration: none;
+  color: inherit;
+  font-size: 0.95em;
+}
+
+/* ---- demo ---- */
+.cs-demo {
+  margin-top: 0.9em;
+  padding-top: 0.8em;
+  border-top: 1px dashed var(--border);
+}
+.cs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+  margin-bottom: 0.6em;
+}
+.cs-tab {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 0.5em;
+  padding: 0.15em 0.7em;
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+.cs-tab.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.cs-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em 0.7em;
+  margin-bottom: 0.7em;
+}
+.cs-phase {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.cs-run {
+  flex: 1 1 14em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+}
+.cs-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7em;
+}
+.cs-caption {
+  margin: 0.6em 0 0;
+  font-size: 0.95em;
+}
+.cs-none {
+  margin: 0;
+  padding: 0.4em 0;
+}
+
+.cs-git {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 0.7em;
+  align-items: start;
+}
+.cs-graph {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 0.6em;
+  padding: 0.3em 0.2em;
+  overflow-x: auto;
+}
+.cs-graph .graph-row {
+  font-size: 0.93em;
+}
+[data-present='true'] .cs-graph .graph-canvas {
+  zoom: 1.25;
+}
+.cs-trees {
+  display: grid;
+  gap: 0.5em;
+}
+.cs-tile {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 0.6em;
+  padding: 0.4em 0.7em 0.5em;
+  min-width: 0;
+}
+.cs-tile h4 {
+  margin: 0 0 0.25em;
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+}
+.cs-tile h4 .muted {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  margin-left: 0.3em;
+}
+.cs-tile ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cs-file {
+  display: flex;
+  gap: 0.4em;
+  align-items: baseline;
+  font-family: var(--mono);
+  font-size: 0.9em;
+  padding: 0.1em 0;
+  overflow-wrap: anywhere;
+  animation: cs-pop 0.45s ease;
+}
+.cs-empty {
+  animation: none;
+  font-family: inherit;
+}
+.cs-mark {
+  flex: none;
+  width: 1.4em;
+  text-align: center;
+  border-radius: 0.3em;
+  color: #fff;
+  background: var(--warn);
+}
+.cs-file-untracked .cs-mark,
+.cs-file-added .cs-mark {
+  background: var(--ok);
+}
+.cs-file-deleted .cs-mark,
+.cs-file-conflict .cs-mark {
+  background: var(--bad);
+}
+.cs-head-commit,
+.cs-file.cs-head {
+  color: var(--text);
+}
+.cs-stash {
+  color: var(--cat-ci);
+}
+
+.cs-term {
+  background: var(--term-bg);
+  color: var(--term-text);
+  border-radius: 0.6em;
+  padding: 0.6em 0.8em;
+  font-family: var(--mono);
+  font-size: 0.88em;
+  line-height: 1.45;
+  max-height: 22em;
+  overflow: auto;
+}
+.cs-term-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cs-prompt {
+  color: var(--term-prompt);
+  font-weight: 600;
+}
+.cs-tone-err,
+.cs-tone-del {
+  color: var(--term-err);
+}
+.cs-tone-hint {
+  color: var(--term-hint);
+}
+.cs-tone-add,
+.cs-tone-ok {
+  color: var(--term-add);
+}
+.cs-tone-hunk {
+  color: var(--term-hunk);
+}
+.cs-tone-meta {
+  color: var(--term-meta);
+  font-weight: 600;
+}
+.cs-tone-muted {
+  color: var(--term-muted);
+}
+
+@keyframes cs-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (max-width: 640px) {
+  .cs-git {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cs-flags th {
+    width: 45%;
+  }
+  .cs-card {
+    padding: 0.8em 0.8em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-file {
+    animation: none;
+  }
+}

@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { CHAPTERS } from '../../content/chapters'
 import { MISSION_TEXT, SANDBOX_TEXT } from '../../content/missions'
+import { quizzesForMission } from '../../content/quizzes'
 import { describeHubAction, type HubAction } from '../../sim/docker/hub'
 import { describeAction, type GhAction } from '../../sim/github/actions'
 import { MISSIONS } from '../../sim/missions'
 import type { Goal, MissionState, Step } from '../../sim/missions/types'
+import { QuizCard } from '../quiz/QuizCard'
 import type { Mode } from './useWorkspace'
 
 interface Props {
@@ -129,6 +131,15 @@ export function MissionPanel({ mode, setMode, goals, completed, hintsShown, reve
                 </button>
               )}
             </div>
+          )}
+
+          {done && quizzesForMission(mission.id).length > 0 && (
+            <>
+              <h3 className="section-title">Check your understanding</h3>
+              {quizzesForMission(mission.id).map((q) => (
+                <QuizCard key={q.id} quiz={q} />
+              ))}
+            </>
           )}
 
           <h3 className="section-title">Hints</h3>

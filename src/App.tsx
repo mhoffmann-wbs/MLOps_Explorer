@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
+import { CheatSheet } from './ui/cheatsheet/CheatSheet'
 import { Overview } from './ui/pages/Overview'
-import { Placeholder } from './ui/pages/Placeholder'
 import { Workspace } from './ui/workspace/Workspace'
 import { ROUTES, useRoute } from './ui/routes'
 import './App.css'
@@ -16,6 +16,7 @@ const LEGEND = [
 export default function App() {
   const [route, go] = useRoute()
   const theme = useTheme()
+  const presenter = usePresenter()
 
   return (
     <div className="app">
@@ -38,6 +39,14 @@ export default function App() {
           ))}
         </ul>
         <div className="top-actions">
+          <button
+            className={'btn' + (presenter.on ? ' active' : '')}
+            onClick={presenter.toggle}
+            aria-pressed={presenter.on}
+            title="Presenter mode: larger type and step-by-step ◀ ▶ (arrow keys)"
+          >
+            📽 Present
+          </button>
           <button className="btn" onClick={theme.toggle} aria-label="Toggle dark mode">
             {theme.dark ? '☀︎' : '☾'}
           </button>
@@ -59,12 +68,12 @@ export default function App() {
 
       <main className="page">
         {route.id === 'overview' ? (
-          <Overview />
-        ) : route.id === 'workspace' || route.id === 'github' || route.id === 'actions' || route.id === 'docker' ? (
-          // GitHub lives inside the workspace, next to the terminal; the tab opens that view.
-          <Workspace key={route.id} missionId={route.param} initialView={route.id === 'workspace' ? 'laptop' : route.id} />
+          <Overview present={presenter.on} />
+        ) : route.id === 'cheatsheet' ? (
+          <CheatSheet docId={route.param} />
         ) : (
-          <Placeholder route={route.id as Exclude<typeof route.id, 'overview' | 'workspace' | 'github' | 'actions' | 'docker'>} />
+          // GitHub, Actions and Docker live inside the workspace, next to the terminal; their tabs open that view.
+          <Workspace key={route.id} missionId={route.param} initialView={route.id === 'workspace' ? 'laptop' : route.id} present={presenter.on} />
         )}
       </main>
     </div>
@@ -90,4 +99,24 @@ function useTheme() {
     }
   }, [dark])
   return { dark, toggle: () => setDark((d) => !d) }
+}
+
+/** Presenter mode: larger type everywhere, plus ◀ ▶ stepping on the overview and in missions. */
+function usePresenter() {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem('mlops-explorer:present') === '1'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    document.documentElement.dataset.present = String(on)
+    try {
+      localStorage.setItem('mlops-explorer:present', on ? '1' : '0')
+    } catch {
+      /* storage unavailable */
+    }
+  }, [on])
+  return { on, toggle: () => setOn((o) => !o) }
 }

@@ -1,5 +1,5 @@
 .overview {
-  max-width: 980px;
+  max-width: 1280px;
   margin: 0 auto;
   width: 100%;
 }
@@ -53,15 +53,6 @@
   gap: 5px;
 }
 
-.placeholder {
-  max-width: 640px;
-  margin: 40px auto;
-  padding: 24px;
-  text-align: center;
-}
-.placeholder h2 {
-  margin: 0 0 8px;
-}
 .intro-actions {
   display: flex;
   gap: 8px;
@@ -77,4 +68,133 @@
 .mission-link:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.overview-grid.with-inspector {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+}
+.map-card {
+  padding: 8px;
+}
+.inspector {
+  padding: 12px 16px 16px;
+  border-top: 4px solid var(--chapter-color);
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  position: sticky;
+  top: 12px;
+}
+.inspector.cat-local { --chapter-color: var(--cat-local); }
+.inspector.cat-github { --chapter-color: var(--cat-github); }
+.inspector.cat-ci { --chapter-color: var(--cat-ci); }
+.inspector.cat-docker { --chapter-color: var(--cat-docker); }
+.inspector.cat-registry { --chapter-color: var(--cat-registry); }
+.inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inspector h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.inspector p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.inspector .section-title {
+  margin: 14px 0 6px;
+}
+.inspector-commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.inspector-missions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.inspector-missions a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.inspector-missions a.done,
+.mission-link.done {
+  color: var(--ok);
+}
+.overview-h2 {
+  font-size: 16px;
+  margin: 20px 0 10px;
+}
+.chapter-progress {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  margin: 0 0 10px;
+  overflow: hidden;
+}
+.chapter-progress span {
+  display: block;
+  height: 100%;
+  background: var(--chapter-color);
+  transition: width 0.4s;
+}
+.intro-actions {
+  flex-wrap: wrap;
+}
+
+.tour-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.tour-bar .btn {
+  font-size: 1.3em;
+  min-width: 52px;
+}
+.tour-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tour-step {
+  font-size: 0.85em;
+  color: var(--text-2);
+  font-weight: 600;
+}
+.tour-say {
+  font-size: 1.35em;
+  line-height: 1.35;
+}
+
+@media (max-width: 900px) {
+  .overview-grid.with-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inspector {
+    position: static;
+    max-height: none;
+  }
+}
+@media (max-width: 700px) {
+  /* Keep the map's labels readable on phones; it scrolls sideways instead. */
+  .map-card {
+    overflow-x: auto;
+  }
+  .map-card .flow-map {
+    min-width: 680px;
+  }
 }

@@ -30,7 +30,7 @@ export function connected(): World {
 }
 
 /** Ada's project on GitHub (with Robin as collaborator), local main tracking origin/main. */
-function publishedProject(): World {
+export function publishedProject(): World {
   const w = publish(connected(), 'you', PROJECT_ROOT, ADA_REPO, { collaborators: ['robin'] })
   return prepare(w, 'you', [`git remote add origin ${sshUrl(ADA_REPO)}`, 'git fetch origin', 'git branch -u origin/main']).world
 }

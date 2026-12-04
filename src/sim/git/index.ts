@@ -14,7 +14,7 @@ type Handler = (ctx: Ctx, args: string[]) => void
 
 export const GIT_VERSION = '2.47.1'
 
-const COMMANDS: Record<string, Handler> = {
+export const COMMANDS: Record<string, Handler> = {
   init,
   config,
   status: statusCmd,
