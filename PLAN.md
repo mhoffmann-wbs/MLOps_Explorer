@@ -4,7 +4,7 @@ Goal: a fully simulated, highly visual playground where students learn git, GitH
 
 ## Status
 
-M1 (scaffold) and M2 (git engine + shell basics + Chapter 1 mission definitions) are done. Next: M3 (workspace UI).
+M1 (scaffold), M2 (git engine, shell basics, Chapter 1 mission definitions) and M3 (workspace UI, Chapter 1 playable) are done. Next: M4 (GitHub simulation).
 
 ## Product decisions
 
@@ -294,6 +294,7 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 ### M3: Workspace UI
 - Terminal (history, tab-completion of commands/branches/files, clickable suggestions), button panel that types commands, commit graph (lanes, animated transitions), three-trees view, file explorer + CodeMirror editor + conflict resolver, machine switcher.
 - Mission panel + Ch. 1 missions playable. Sandbox + time machine + localStorage persistence.
+- Done as planned, except the machine switcher: it arrives with M4, when there is a second machine (a teammate's laptop).
 
 ### M4: GitHub simulation
 - Remotes, clone/fetch/pull (strategies)/push (rejections, `-u`, delete branch), SSH key state, forks + `upstream`.

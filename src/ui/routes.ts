@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-// Hash routing (#/workspace), so deep links work on GitHub Pages without server rewrites.
+// Hash routing (#/workspace/git-1-hello), so deep links work on GitHub Pages without server rewrites.
 export const ROUTES = [
   { id: 'overview', label: 'Overview' },
   { id: 'workspace', label: 'Workspace' },
@@ -12,12 +12,21 @@ export const ROUTES = [
 
 export type RouteId = (typeof ROUTES)[number]['id']
 
-export function parseRoute(hash: string): RouteId {
-  const id = hash.replace(/^#\/?/, '').split(/[/?]/)[0]
-  return ROUTES.find((r) => r.id === id)?.id ?? 'overview'
+export interface Route {
+  id: RouteId
+  /** Second path segment, e.g. a mission id. */
+  param?: string
 }
 
-export function useRoute(): [RouteId, (id: RouteId) => void] {
+export function parseRoute(hash: string): Route {
+  const [first, second] = hash.replace(/^#\/?/, '').split('/')
+  const id = ROUTES.find((r) => r.id === first)?.id ?? 'overview'
+  return second ? { id, param: decodeURIComponent(second) } : { id }
+}
+
+export const href = (id: RouteId, param?: string) => `#/${id}${param ? `/${encodeURIComponent(param)}` : ''}`
+
+export function useRoute(): [Route, (id: RouteId) => void] {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash))
   useEffect(() => {
     const onChange = () => setRoute(parseRoute(window.location.hash))

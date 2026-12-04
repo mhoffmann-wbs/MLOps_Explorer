@@ -62,3 +62,19 @@
 .placeholder h2 {
   margin: 0 0 8px;
 }
+.intro-actions {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.intro-actions .btn {
+  text-decoration: none;
+}
+.mission-link {
+  text-decoration: none;
+  color: var(--text);
+}
+.mission-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}

@@ -19,6 +19,36 @@
   --cat-docker: #2f9e8f; /* Docker: images, containers */
   --cat-registry: #d9558f; /* Docker Hub: published images */
 
+  /* Commit-graph lanes */
+  --lane-0: #4f5bd5;
+  --lane-1: #e2566f;
+  --lane-2: #2f9e8f;
+  --lane-3: #d68a12;
+  --lane-4: #8b5cf6;
+  --lane-5: #2a9bc4;
+  --lane-6: #c2410c;
+  --lane-7: #65a30d;
+
+  /* Code editor */
+  --syn-keyword: #7c3aed;
+  --syn-string: #15803d;
+  --syn-comment: #8a93a3;
+  --syn-number: #c2410c;
+  --syn-function: #1d4ed8;
+  --conflict-ours: #2a9bc4;
+  --conflict-theirs: #8b5cf6;
+
+  /* Terminal (dark in both themes, like a real one) */
+  --term-bg: #151922;
+  --term-text: #dfe3ea;
+  --term-prompt: #7ee0a1;
+  --term-err: #ff8b8b;
+  --term-hint: #f5c26b;
+  --term-add: #7ee0a1;
+  --term-hunk: #79c0ff;
+  --term-meta: #e5e7eb;
+  --term-muted: #8a93a3;
+
   --ok: #2f9e5c;
   --warn: #d68a12;
   --bad: #d64545;
@@ -40,6 +70,20 @@
     --accent: #8b94ff;
     --accent-soft: #262b4a;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    --lane-0: #8b94ff;
+    --lane-1: #ff7a90;
+    --lane-2: #4fd1bd;
+    --lane-3: #f5b041;
+    --lane-4: #b794f6;
+    --lane-5: #5fc3e8;
+    --lane-6: #fb923c;
+    --lane-7: #a3e635;
+    --syn-keyword: #c4a5ff;
+    --syn-string: #8ee6a8;
+    --syn-comment: #6f7889;
+    --syn-number: #ffb07a;
+    --syn-function: #8fb8ff;
+    --term-bg: #0b0e13;
     color-scheme: dark;
   }
 }
@@ -55,6 +99,20 @@
   --accent: #8b94ff;
   --accent-soft: #262b4a;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --lane-0: #8b94ff;
+  --lane-1: #ff7a90;
+  --lane-2: #4fd1bd;
+  --lane-3: #f5b041;
+  --lane-4: #b794f6;
+  --lane-5: #5fc3e8;
+  --lane-6: #fb923c;
+  --lane-7: #a3e635;
+  --syn-keyword: #c4a5ff;
+  --syn-string: #8ee6a8;
+  --syn-comment: #6f7889;
+  --syn-number: #ffb07a;
+  --syn-function: #8fb8ff;
+  --term-bg: #0b0e13;
   color-scheme: dark;
 }
 

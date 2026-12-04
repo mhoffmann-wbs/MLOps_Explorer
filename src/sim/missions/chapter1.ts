@@ -132,14 +132,18 @@ const historyDetective: Mission = {
       const bug = commitByMessage(projectRepo(s), BUG_MESSAGE)
       return !!bug && ran(s, /^\s*git (log|show)\b/, { output: new RegExp(`${short(bug.hash)}[\\s\\S]*9 / 5|9 / 5[\\s\\S]*${short(bug.hash)}`) })
     }),
-    goal('fixed', 'Fix the conversion in a new commit on top of the history', (s) => {
+    goal('fixed', 'Commit the fix on top of the history (nothing left uncommitted)', (s) => {
       const repo = projectRepo(s)
       const bug = commitByMessage(repo, BUG_MESSAGE)
       if (!repo || !bug) return false
       const head = repo.branches.main
-      return headTree(repo)['src/clean.py']?.includes('(value - 32) * 5 / 9') === true && isReachable(repo, head, bug.hash) && head !== bug.hash
+      return (
+        headTree(repo)['src/clean.py']?.includes('(value - 32) * 5 / 9') === true &&
+        isReachable(repo, head, bug.hash) &&
+        head !== bug.hash &&
+        workingTreeClean(s)
+      )
     }),
-    goal('clean', 'Leave a clean working tree', (s) => workingTreeClean(s)),
   ],
   solution: [
     'git log --oneline',

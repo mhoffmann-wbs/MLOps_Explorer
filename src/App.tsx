@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Overview } from './ui/pages/Overview'
 import { Placeholder } from './ui/pages/Placeholder'
+import { Workspace } from './ui/workspace/Workspace'
 import { ROUTES, useRoute } from './ui/routes'
 import './App.css'
 
@@ -47,8 +48,8 @@ export default function App() {
         {ROUTES.map((r) => (
           <button
             key={r.id}
-            className={'tab' + (route === r.id ? ' active' : '')}
-            aria-current={route === r.id ? 'page' : undefined}
+            className={'tab' + (route.id === r.id ? ' active' : '')}
+            aria-current={route.id === r.id ? 'page' : undefined}
             onClick={() => go(r.id)}
           >
             {r.label}
@@ -56,7 +57,15 @@ export default function App() {
         ))}
       </nav>
 
-      <main className="page">{route === 'overview' ? <Overview /> : <Placeholder route={route} />}</main>
+      <main className="page">
+        {route.id === 'overview' ? (
+          <Overview />
+        ) : route.id === 'workspace' ? (
+          <Workspace missionId={route.param} />
+        ) : (
+          <Placeholder route={route.id} />
+        )}
+      </main>
     </div>
   )
 }

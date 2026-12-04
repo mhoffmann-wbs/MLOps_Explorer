@@ -3,9 +3,9 @@ import { CHAPTER1 } from './chapter1'
 import { applyStep, goalStatus } from './runner'
 
 describe.each(CHAPTER1.map((m) => [m.title, m] as const))('mission: %s', (_, mission) => {
-  it('starts with goals still open', () => {
-    const open = goalStatus(mission, mission.start()).filter((g) => !g.done)
-    expect(open.length).toBeGreaterThan(0)
+  it('starts with every goal still open (no free ticks)', () => {
+    const done = goalStatus(mission, mission.start()).filter((g) => g.done)
+    expect(done.map((g) => g.goal.id)).toEqual([])
   })
 
   it('is solved by its reference solution, every command succeeding', () => {
