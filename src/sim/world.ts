@@ -50,7 +50,7 @@ export function createMachine(setup: MachineSetup): Machine {
 }
 
 export function createWorld(machines: Machine[]): World {
-  return produce({ clock: START_CLOCK, seq: 1, machines: {}, github: { users: {}, repos: {}, pulls: [], runs: [] }, notices: [] } as World, (w) => {
+  return produce({ clock: START_CLOCK, seq: 1, machines: {}, github: { users: {}, repos: {}, pulls: [], runs: [] }, registry: { users: {}, repos: {} }, notices: [] } as World, (w) => {
     for (const m of machines) w.machines[m.id] = m
   })
 }

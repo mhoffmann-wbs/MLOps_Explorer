@@ -1,6 +1,7 @@
 // A workspace session: every step (command or editor save) produces a snapshot. The time machine moves a cursor
 // over them; a new step after rewinding drops the "future". Because the engine is deterministic, a session can be
 // stored as its list of steps and rebuilt by replaying them.
+import { applyHub, describeHubAction, type HubAction } from './docker/hub'
 import { applyGithub, describeAction, type GhAction } from './github/actions'
 import { react } from './missions/bots'
 import type { Bot, MissionState } from './missions/types'
@@ -12,6 +13,7 @@ export type SessionStep =
   | { machine: string; command: string }
   | { machine: string; edit: string; content: string }
   | { machine: string; actor: string; github: GhAction }
+  | { machine: string; actor: string; hub: HubAction }
 
 export interface Snapshot {
   state: MissionState
@@ -52,11 +54,11 @@ function applySessionStep(state: MissionState, step: SessionStep, bots?: Bot[]):
       events: r.events,
       exitCode: r.exitCode,
     }
-  } else if ('github' in step) {
-    const r = applyGithub(state.world, step.actor, step.github)
-    const line = describeAction(step.actor, step.github)
+  } else if ('github' in step || 'hub' in step) {
+    const r = 'github' in step ? applyGithub(state.world, step.actor, step.github) : applyHub(state.world, step.actor, step.hub)
+    const line = 'github' in step ? describeAction(step.actor, step.github) : describeHubAction(step.actor, step.hub)
     snap = {
-      state: { ...state, world: r.world, history: [...state.history, { machine: 'github', line, exitCode: r.error ? 1 : 0, output: r.error ?? '' }] },
+      state: { ...state, world: r.world, history: [...state.history, { machine: 'github' in step ? 'github' : 'hub', line, exitCode: r.error ? 1 : 0, output: r.error ?? '' }] },
       step,
       prompt: '',
       output: r.error ? [{ text: r.error, tone: 'err' }] : [],

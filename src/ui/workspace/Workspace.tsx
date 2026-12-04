@@ -104,6 +104,9 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
           ws.github(typeof action === 'function' ? action(ws.snap.state) : action)
           setView('github')
         }}
+        runHub={(action) => {
+          ws.hub(typeof action === 'function' ? action(ws.snap.state) : action)
+        }}
         switchMachine={ws.setMachine}
       />
 

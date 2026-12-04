@@ -17,7 +17,7 @@ describe('session / time machine', () => {
     // A new step after rewinding replaces the future.
     s = perform(s, { machine: 'you', command: 'git status' })
     expect(s.snapshots).toHaveLength(3)
-    expect(sessionSteps(s).map((x) => ('command' in x ? x.command : 'edit' in x ? x.edit : x.github.type))).toEqual(['git init', 'git status'])
+    expect(sessionSteps(s).map((x) => ('command' in x ? x.command : 'edit' in x ? x.edit : 'github' in x ? x.github.type : x.hub.type))).toEqual(['git init', 'git status'])
   })
 
   it('replays stored steps to the same world', () => {

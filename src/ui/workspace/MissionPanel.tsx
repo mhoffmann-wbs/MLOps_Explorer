@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CHAPTERS } from '../../content/chapters'
 import { MISSION_TEXT, SANDBOX_TEXT } from '../../content/missions'
+import { describeHubAction, type HubAction } from '../../sim/docker/hub'
 import { describeAction, type GhAction } from '../../sim/github/actions'
 import { MISSIONS } from '../../sim/missions'
 import type { Goal, MissionState, Step } from '../../sim/missions/types'
@@ -18,6 +19,7 @@ interface Props {
   /** Applies a scripted editor save from the solution. */
   applyEdit: (step: Extract<Step, { edit: string }>) => void
   runGithub: (action: GhAction | ((s: MissionState) => GhAction)) => void
+  runHub: (action: HubAction | ((s: MissionState) => HubAction)) => void
   switchMachine: (id: string) => void
 }
 
@@ -44,7 +46,7 @@ export function RichText({ text, type }: { text: string; type: (c: string) => vo
   )
 }
 
-export function MissionPanel({ mode, setMode, goals, completed, hintsShown, revealHint, reset, type, applyEdit, runGithub, switchMachine }: Props) {
+export function MissionPanel({ mode, setMode, goals, completed, hintsShown, revealHint, reset, type, applyEdit, runGithub, runHub, switchMachine }: Props) {
   const [showSolution, setShowSolution] = useState(false)
   const mission = mode.kind === 'mission' ? MISSIONS.find((m) => m.id === mode.id) : undefined
   const text = mission ? MISSION_TEXT[mission.id] : undefined
@@ -164,6 +166,10 @@ export function MissionPanel({ mode, setMode, goals, completed, hintsShown, reve
                   ) : 'github' in step ? (
                     <button className="btn small" onClick={() => runGithub(step.github)}>
                       🌐 {typeof step.github === 'function' ? 'paste your public key on GitHub' : describeAction('you', step.github).replace(/^\S+ /, '')}
+                    </button>
+                  ) : 'hub' in step ? (
+                    <button className="btn small" onClick={() => runHub(step.hub)}>
+                      🐳 {typeof step.hub === 'function' ? 'on the registry' : describeHubAction('you', step.hub).replace(/^\S+ /, '')}
                     </button>
                   ) : (
                     <button className="btn small" onClick={() => switchMachine(step.machine)}>

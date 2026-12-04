@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { missionById, sandboxStart } from '../../sim/missions'
 import { goalStatus } from '../../sim/missions/runner'
+import type { HubAction } from '../../sim/docker/hub'
 import type { GhAction } from '../../sim/github/actions'
 import { current, perform, replay, rewind, sessionSteps, startSession, type Session, type SessionStep } from '../../sim/session'
 
@@ -112,6 +113,16 @@ export function useWorkspace(initialMission?: string) {
     },
     [session, machineId, actor, bots],
   )
+  /** Does something on the registry website; returns its refusal message, if any. */
+  const hub = useCallback(
+    (action: HubAction): string | undefined => {
+      const next = perform(session, { machine: machineId, actor, hub: action }, bots)
+      setSession(next)
+      const out = current(next).output[0]
+      return current(next).exitCode ? out?.text : undefined
+    },
+    [session, machineId, actor, bots],
+  )
   const rewindTo = useCallback((i: number) => setSession((s) => rewind(s, i)), [])
 
   const setMode = useCallback(
@@ -143,6 +154,7 @@ export function useWorkspace(initialMission?: string) {
     actor,
     setActor,
     github,
+    hub,
     session,
     snap,
     world: snap.state.world,

@@ -1,3 +1,4 @@
+import { describeHubAction } from '../../sim/docker/hub'
 import { describeAction } from '../../sim/github/actions'
 import type { Session } from '../../sim/session'
 
@@ -11,6 +12,7 @@ const label = (session: Session, i: number) => {
   if (!step) return 'start'
   if ('command' in step) return step.command
   if ('github' in step) return `🌐 ${describeAction(step.actor, step.github)}`
+  if ('hub' in step) return `🐳 ${describeHubAction(step.actor, step.hub)}`
   return `✎ saved ${step.edit.slice(step.edit.lastIndexOf('/') + 1)}`
 }
 

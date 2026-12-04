@@ -1,5 +1,6 @@
 // Missions: a start world, goals checked against the world and the command history, and a reference solution.
 // Story text and hints live in src/content/; this is the part the engine (and the tests) need.
+import type { HubAction } from '../docker/hub'
 import type { GhAction } from '../github/actions'
 import type { SimEvent, World } from '../types'
 
@@ -41,6 +42,8 @@ export type Step =
     }
   /** A GitHub web action; a function computes it from the current state (e.g. pasting the key just generated). */
   | { github: GhAction | ((s: MissionState) => GhAction); actor?: string }
+  /** A registry (Docker Hub look-alike) web action. */
+  | { hub: HubAction | ((s: MissionState) => HubAction); actor?: string }
   /** Switch the active machine (terminal tab) for the following commands. */
   | { machine: string }
 

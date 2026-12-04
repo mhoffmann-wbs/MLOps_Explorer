@@ -3,6 +3,7 @@ import { findRepo, reachable, status } from '../git/repo'
 import { inProject, PROJECT_DIR, STARTER_FILES } from '../project/files'
 import type { Commit, Hash, Repo, World } from '../types'
 import { createMachine, createWorld, exec, saveFile } from '../world'
+import { applyHub, describeHubAction } from '../docker/hub'
 import { applyGithub, describeAction } from '../github/actions'
 import type { SimEvent } from '../types'
 import { react } from './bots'
@@ -21,6 +22,13 @@ export function applyStep(state: MissionState, machine: string, step: Step, bots
     const action = typeof step.github === 'function' ? step.github(state) : step.github
     const r = applyGithub(state.world, actor, action)
     const record: CommandRecord = { machine: 'github', line: describeAction(actor, action), exitCode: r.error ? 1 : 0, output: r.error ?? '' }
+    next = { ...state, world: r.world, history: [...state.history, record] }
+    events = r.events
+  } else if ('hub' in step) {
+    const actor = step.actor ?? student
+    const action = typeof step.hub === 'function' ? step.hub(state) : step.hub
+    const r = applyHub(state.world, actor, action)
+    const record: CommandRecord = { machine: 'hub', line: describeHubAction(actor, action), exitCode: r.error ? 1 : 0, output: r.error ?? '' }
     next = { ...state, world: r.world, history: [...state.history, record] }
     events = r.events
   } else if ('edit' in step) {
@@ -47,7 +55,7 @@ export function prepare(world: World, machine: string, steps: Step[]): MissionSt
     }
     state = applyStep(state, active, step)
     const last = state.history[state.history.length - 1]
-    if (typeof step !== 'object' || 'github' in step) {
+    if (typeof step !== 'object' || 'github' in step || 'hub' in step) {
       if (last.exitCode !== 0) throw new Error(`mission setup step failed: ${typeof step === 'string' ? step : last.line}\n${last.output}`)
     }
   }

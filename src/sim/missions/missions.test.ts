@@ -21,7 +21,7 @@ describe.each(MISSIONS.map((m) => [m.title, m] as const))('mission: %s', (_, mis
       }
       state = applyStep(state, active, step, mission.bots, mission.student)
       const last = state.history[state.history.length - 1]
-      if (typeof step !== 'object' || 'github' in step) {
+      if (typeof step !== 'object' || 'github' in step || 'hub' in step) {
         // Planned "failures" are part of the lesson: a merge conflict, a rejected push, ssh -T's exit code 1, …
         if (last.exitCode !== 0 && !EXPECTED_FAILURE.test(last.output)) throw new Error(`step failed: ${last.line}\n${last.output}`)
       }

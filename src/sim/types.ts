@@ -109,6 +109,10 @@ export interface Machine {
   python?: PythonState
   /** Extra environment variables (`$NAME` in commands). Set on CI runners from `env:`; laptops have none. */
   env?: Record<string, string>
+  /** The Docker engine (Docker Desktop on laptops, the preinstalled engine on CI runners); absent = not installed. */
+  docker?: DockerEngine
+  /** Set while `docker run -it … sh` / `docker exec -it` is attached: commands go into that container until `exit`. */
+  attached?: string
 }
 
 export interface PyEnv {
@@ -276,6 +280,168 @@ export interface Notice {
   link?: string
 }
 
+// ---- Docker ----
+
+/** One image layer: what an instruction changed. Metadata instructions (WORKDIR, CMD, ENV, …) have size 0. */
+export interface Layer {
+  /** Deterministic digest (`sha256:…`), derived from the cache key. */
+  id: string
+  /** The instruction as written, e.g. `RUN pip install --no-cache-dir -r requirements.txt` (base layers: `FROM python:3.11-slim`). */
+  instruction: string
+  /** Bytes added. */
+  size: number
+  /** Files written (absolute paths in the image); null = deleted. */
+  files: Record<string, string | null>
+  /** Python packages installed by this layer: name → version. */
+  packages?: Record<string, string>
+}
+
+export interface ImageConfig {
+  workdir: string
+  env: Record<string, string>
+  /** Exec form, e.g. ["python", "src/clean.py"]; null = none. */
+  cmd: string[] | null
+  entrypoint: string[] | null
+  exposed: string[]
+}
+
+export interface Image {
+  /** `sha256:` + 64 hex; `docker images` shows the first 12 hex. */
+  id: string
+  /** References like `weather-cleaner:latest`, `ada/weather-cleaner:1.0`, `python:3.11-slim`. */
+  tags: string[]
+  /** Base image layers first. */
+  layers: Layer[]
+  config: ImageConfig
+  created: number
+  /** Total bytes (sum of the layers). */
+  size: number
+}
+
+export interface Mount {
+  kind: 'bind' | 'volume'
+  /** Host path (bind) or volume name. */
+  source: string
+  /** Absolute path in the container. */
+  target: string
+}
+
+export interface Container {
+  /** 64 hex; shown as the first 12. */
+  id: string
+  /** `--name`, or a generated `adjective_scientist`. */
+  name: string
+  /** Image id, and the reference as the user typed it. */
+  image: string
+  imageRef: string
+  command: string[]
+  status: 'created' | 'running' | 'exited'
+  exitCode: number
+  created: number
+  finished?: number
+  logs: OutputLine[]
+  mounts: Mount[]
+  /** `-p 8000:8000` → { '8000/tcp': 8000 }. */
+  ports: Record<string, number>
+  autoRemove: boolean
+  /** Compose project / service that created it. */
+  compose?: { project: string; service: string }
+  /** The container's own filesystem and Python packages (image + its writes), run as a machine. */
+  fs: Machine
+}
+
+export interface Volume {
+  name: string
+  created: number
+  /** Paths relative to the volume root. */
+  files: Record<string, string>
+}
+
+export interface DockerEngine {
+  /** Docker Desktop started, the daemon answers. */
+  running: boolean
+  /** Keyed by image id. */
+  images: Record<string, Image>
+  /** In creation order. */
+  containers: Container[]
+  volumes: Record<string, Volume>
+  /** Build cache: cache key → layer. Survives `docker rmi` until `docker builder prune` / `system prune -a`. */
+  cache: Record<string, Layer>
+  /** Registry logins: registry host (`docker.io`) → username. */
+  auths: Record<string, string>
+  /** The most recent `docker build` (also failed ones), for the Dockerfile ↔ layers view. */
+  lastBuild?: BuildRecord
+}
+
+export interface BuildStep {
+  /** Stage name or index for multi-stage builds (`builder`, `0`). */
+  stage: string
+  instruction: string
+  /** Dockerfile line (1-based). */
+  line: number
+  status: 'cached' | 'built' | 'failed' | 'skipped'
+  seconds: number
+  /** Bytes the resulting layer adds (0 for metadata). */
+  size: number
+}
+
+export interface BuildRecord {
+  time: number
+  /** Build context directory (absolute) and the `-t` references. */
+  context: string
+  tags: string[]
+  ok: boolean
+  /** The resulting image id when ok. */
+  image?: string
+  /** Bytes sent as build context (shrinks with .dockerignore). */
+  contextSize: number
+  steps: BuildStep[]
+  error?: string
+}
+
+// ---- Registry (a Docker Hub look-alike) ----
+
+export interface AccessToken {
+  /** Description, e.g. `github-actions-token`. */
+  name: string
+  /** `dckr_pat_…`; shown once when created. */
+  value: string
+  scope: 'read' | 'read-write' | 'read-write-delete'
+  created: number
+  lastUsed?: number
+}
+
+export interface HubUser {
+  login: string
+  password: string
+  tokens: AccessToken[]
+}
+
+export interface HubTag {
+  /** Manifest digest (`sha256:…`). */
+  digest: string
+  size: number
+  pushed: number
+  pusher: string
+  /** The pushed image, so `docker pull` gets exactly it. */
+  image: Image
+}
+
+export interface HubRepo {
+  namespace: string
+  name: string
+  private: boolean
+  description: string
+  tags: Record<string, HubTag>
+  pulls: number
+}
+
+export interface Registry {
+  users: Record<string, HubUser>
+  /** Keyed by `namespace/name`. */
+  repos: Record<string, HubRepo>
+}
+
 export interface World {
   /** Seconds since the Unix epoch. Advances by a fixed step per command, so hashes and dates are deterministic. */
   clock: number
@@ -283,6 +449,7 @@ export interface World {
   seq: number
   machines: Record<string, Machine>
   github: GitHub
+  registry: Registry
   /** Activity feed of things done by others, newest last. */
   notices: Notice[]
 }
@@ -313,6 +480,8 @@ export type SimEvent =
   | { type: 'gh'; action: string; repo: string; actor: string; pr?: number }
   /** A workflow run was triggered (and, in the simulation, finished immediately). */
   | { type: 'workflow-run'; repo: string; run: number; conclusion: RunConclusion }
+  /** Docker engine activity on a machine, for the Docker view's animations and mission goals. */
+  | { type: 'docker'; machine: string; action: 'build' | 'run' | 'stop' | 'rm' | 'rmi' | 'tag' | 'push' | 'pull' | 'login' | 'prune' | 'compose'; ref?: string; container?: string; ok: boolean }
   | { type: 'notice'; notice: Notice }
 
 export interface CommandResult {
