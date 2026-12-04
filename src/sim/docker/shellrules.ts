@@ -3,10 +3,10 @@ import { isInstalled } from '../tools/env'
 import type { Machine } from '../types'
 
 /** Built-ins and tools that exist inside a container (pytest and ruff only once pip-installed). */
-export const CONTAINER_COMMANDS = new Set(['cd', 'pwd', 'ls', 'cat', 'mkdir', 'touch', 'rm', 'mv', 'echo', 'clear', 'whoami', 'python', 'python3', 'pip', 'pip3', 'pytest', 'ruff'])
+export const CONTAINER_COMMANDS = new Set(['cd', 'pwd', 'ls', 'cat', 'mkdir', 'touch', 'rm', 'mv', 'echo', 'clear', 'whoami', 'useradd', 'adduser', 'python', 'python3', 'pip', 'pip3', 'pytest', 'ruff'])
 
 /** Real commands the simulation doesn't implement: they say so instead of pretending to be missing. */
-const NOT_SIMULATED = new Set(['apt', 'apt-get', 'apk', 'curl', 'wget', 'make', 'gcc', 'useradd', 'adduser', 'chmod', 'chown', 'cp', 'grep', 'find', 'head', 'tail', 'env', 'which'])
+const NOT_SIMULATED = new Set(['apt', 'apt-get', 'apk', 'curl', 'wget', 'make', 'gcc', 'chmod', 'chown', 'cp', 'grep', 'find', 'head', 'tail', 'env', 'which'])
 
 /** The shell's complaint when `name` can't run inside a container, or null if it can. */
 export function containerMissing(m: Pick<Machine, 'python' | 'isContainer'>, name: string): string | null {

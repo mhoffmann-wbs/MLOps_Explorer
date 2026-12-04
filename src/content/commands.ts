@@ -1119,6 +1119,22 @@ export const COMMAND_DOCS: CommandDoc[] = [
     extraDemos: [{ start: 'docker', setup: [...BUILT, 'docker run weather-cleaner'], run: 'docker system prune -a -f', view: 'terminal', title: 'With -a' }],
   },
   {
+    id: 'useradd',
+    group: 'Dockerfile',
+    usage: 'RUN useradd -m <name>',
+    chapter: 'docker',
+    summary: 'Creates a user account inside the image, usually right before USER switches to it.',
+    flags: [
+      { flag: '-m, --create-home', text: 'also creates /home/<name>' },
+      { flag: '-r, --system', text: 'creates a system account (uid below 1000)' },
+      { flag: '-u, --uid <uid>', text: 'picks the user id' },
+      { flag: '-s, --shell <path>', text: 'sets the login shell' },
+    ],
+    notes: ['Needs root, so run it before USER.', 'Alpine images use busybox instead: RUN adduser -D <name>. Debian\'s interactive adduser is not simulated.', 'Only inside images and containers; there is no useradd on the laptop.'],
+    match: ['useradd', 'adduser'],
+    demo: { start: 'docker', setup: dockerfile('RUN useradd -m appuser\nCMD ["cat", "/etc/passwd"]'), run: 'docker run --rm demo', view: 'terminal', showFile: 'Dockerfile', caption: 'The new account is the last line of /etc/passwd, with uid 1000 and home /home/appuser.' },
+  },
+  {
     id: 'docker-volume',
     group: 'Docker',
     usage: 'docker volume create | ls | rm | inspect | prune',
@@ -1287,11 +1303,19 @@ export const COMMAND_DOCS: CommandDoc[] = [
     chapter: 'docker',
     summary: 'Runs the following instructions and the container as this user instead of root.',
     notes: [
-      'The user must exist in the image (/etc/passwd). Real Dockerfiles usually create one first with RUN useradd; this simulation has only the base image accounts (root, nobody, …) and does not model file permissions.',
+      'The user must exist in the image (/etc/passwd): create it first with RUN useradd -m <name> (Alpine: adduser -D <name>).',
+      'Running as a non-root user limits what a compromised app can do. File permissions are not simulated here, so a real image may also need COPY --chown or chown for files the app writes.',
       'docker run -u <user> overrides it for one container.',
     ],
     match: 'USER',
-    demo: { start: 'docker', setup: dockerfile('USER nobody\nCMD ["whoami"]'), run: 'docker run --rm demo', view: 'terminal', showFile: 'Dockerfile', caption: 'The container runs as nobody, not root.' },
+    demo: {
+      start: 'docker',
+      setup: dockerfile('RUN useradd -m appuser\nUSER appuser\nCMD ["whoami"]'),
+      run: 'docker run --rm demo',
+      view: 'terminal',
+      showFile: 'Dockerfile',
+      caption: 'useradd added appuser to /etc/passwd; the container runs as appuser, not root.',
+    },
     extraDemos: [
       {
         title: 'Unknown user',

@@ -5,7 +5,8 @@ import { emit, Fail, type Ctx } from '../context'
 import { mkdirp, writeFile } from '../shell/fs'
 import type { Container, Image, ImageConfig, Machine, Mount, OutputLine } from '../types'
 import { sha64, shortId } from './format'
-import { ensureEngine, filesUnder, imageMachine, resolveUser, unknownUser } from './images'
+import { ensureEngine, filesUnder, imageMachine } from './images'
+import { resolveUser, unknownUser } from './users'
 import { plain } from './registry'
 import { containerMissing } from './shellrules'
 import { createWorld, exec } from '../world'
@@ -56,7 +57,6 @@ export function createContainer(ctx: Ctx, spec: ContainerSpec): Draft<Container>
   const id = sha64(`container ${ctx.world.clock} ${engine.containers.length} ${spec.image.id} ${spec.name ?? ''} ${spec.argv.join(' ')}`)
   const name = spec.name ?? randomName(id, taken)
   const user = spec.user ?? spec.image.config.user
-  if (!resolveUser(user)) throw new Fail(`docker: Error response from daemon: ${unknownUser(user!)}`, 126)
   const config: ImageConfig = {
     ...plain(spec.image.config),
     workdir: spec.workdir ?? spec.image.config.workdir,
@@ -64,6 +64,7 @@ export function createContainer(ctx: Ctx, spec: ContainerSpec): Draft<Container>
     ...(user !== undefined ? { user } : {}),
   }
   const fs = imageMachine(plain(spec.image.layers), config, { id: 'ctr', host: shortId(id), label: name })
+  if (user !== undefined && !resolveUser(user, fs.files)) throw new Fail(`docker: Error response from daemon: ${unknownUser(user)}`, 126)
   engine.containers.push({
     id,
     name,

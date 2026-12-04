@@ -12,7 +12,8 @@ import { basename, join, normalize } from '../util/path'
 import { baseDigest } from './bases'
 import { DockerfileError, expandVars, parseDockerfile, parseKeyValues, splitWords, type Dockerfile, type Instruction, type Stage } from './dockerfile'
 import { formatSize, parseRef, refString, sha64 } from './format'
-import { applyLayerToMachine, diffMachines, ensureEngine, filesSize, imageId, imageMachine, imageSize, packagesFromFiles, resolveImage, resolveUser, tagImage, unknownUser } from './images'
+import { applyLayerToMachine, diffMachines, ensureEngine, filesSize, imageId, imageMachine, imageSize, packagesFromFiles, resolveImage, tagImage } from './images'
+import { resolveUser, unknownUser } from './users'
 import { globToRegExp, isIgnored, parseDockerignore } from './ignore'
 import { installedBytes } from './packages'
 import { plain, pullImage } from './registry'
@@ -200,9 +201,9 @@ function entryFor(src: string, p: string): string | null {
 
 /** Run one RUN on the build machine; the new layer holds the files and packages it changed. */
 function runStep(inst: Instruction, state: StageState, key: string): Layer {
-  const account = resolveUser(state.config.user)
-  if (!account) throw new StepFailure(unknownUser(state.config.user!), [], false)
   const before = machineOf(state)
+  const account = resolveUser(state.config.user, before.files)
+  if (!account) throw new StepFailure(unknownUser(state.config.user!), [], false)
   const prepared = produce(before, (d) => {
     d.cwd = state.config.workdir
     d.user = account.name

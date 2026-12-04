@@ -7,6 +7,7 @@ import { abs, isDir, isFile, listDir, mkdirp, removePath, writeFile } from './fs
 import { ssh, sshKeygen } from '../github/transport'
 import { conda, deactivate, isInstalled, pip, source } from '../tools/env'
 import { docker, compose, openApp } from '../docker'
+import { adduser, useradd } from '../docker/users'
 import { precommit } from '../tools/precommit'
 import { pytest } from '../tools/pytest'
 import { python } from '../tools/python'
@@ -235,6 +236,8 @@ export const SHELL: Record<string, Handler> = {
     if (/^\d+$/.test(ctx.machine.user)) throw new Fail(`whoami: cannot find name for user ID ${ctx.machine.user}`, 1)
     print(ctx, ctx.machine.user)
   },
+  useradd,
+  adduser,
   code: openEditor,
   nano: openEditor,
   vim: openEditor,

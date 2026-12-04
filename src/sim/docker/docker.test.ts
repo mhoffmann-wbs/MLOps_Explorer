@@ -618,6 +618,27 @@ describe('USER and LABEL', () => {
     expect(s.ok('docker run --rm -u 65534 demo whoami')).toBe('nobody')
   })
 
+  it('creates users with useradd (Debian) and adduser -D (Alpine), in the image\'s /etc/passwd', () => {
+    const s = build('FROM python:3.11-slim\nRUN useradd -m appuser\nUSER appuser\nWORKDIR /app\nCMD ["whoami"]\n')
+    expect(s.ok('docker run --rm demo')).toBe('appuser')
+    expect(s.ok('docker run --rm demo cat /etc/passwd').split('\n')).toContain('appuser:x:1000:1000::/home/appuser:/bin/sh')
+    expect(s.ok('docker run --rm demo ls /home')).toBe('appuser/')
+    const alpine = build('FROM python:3.11-alpine\nRUN adduser -D appuser\nUSER appuser\nCMD ["whoami"]\n')
+    expect(alpine.ok('docker run --rm demo')).toBe('appuser')
+  })
+
+  it('refuses useradd like the real tools: not root, duplicates, wrong distribution, not on the laptop', () => {
+    const asNobody = running({ Dockerfile: 'FROM python:3.11-slim\nUSER nobody\nRUN useradd appuser\n' })
+    expect(asNobody.fails('docker build -t demo .')).toContain('useradd: Permission denied.')
+    const twice = running({ Dockerfile: 'FROM python:3.11-slim\nRUN useradd appuser\nRUN useradd appuser\n' })
+    expect(twice.fails('docker build -t demo .')).toContain("useradd: user 'appuser' already exists")
+    const alpine = running({ Dockerfile: 'FROM python:3.11-alpine\nRUN useradd appuser\n' })
+    expect(alpine.fails('docker build -t demo .')).toContain('useradd: not found')
+    const debianAdduser = running({ Dockerfile: 'FROM python:3.11-slim\nRUN adduser appuser\n' })
+    expect(debianAdduser.fails('docker build -t demo .')).toContain('use useradd -m <name>')
+    expect(running().fails('useradd appuser')).toBe('command not found: useradd')
+  })
+
   it('stores LABELs in the image config', () => {
     const s = build('FROM python:3.11-slim\nLABEL maintainer="ada@example.com" version=1.0\nCMD ["python", "--version"]\n')
     expect(JSON.parse(s.ok('docker inspect demo'))[0].Config.Labels).toEqual({ maintainer: 'ada@example.com', version: '1.0' })

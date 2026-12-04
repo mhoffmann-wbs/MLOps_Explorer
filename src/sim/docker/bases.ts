@@ -3,6 +3,7 @@
 import type { Image, ImageConfig, Layer } from '../types'
 import { PYTHON_VERSION } from '../tools/env'
 import { parseRef, refString, sha64 } from './format'
+import { basePasswd, PASSWD_PATH } from './users'
 
 interface BaseDef {
   size: number
@@ -40,7 +41,7 @@ const TOP_DIRS = ['bin', 'boot', 'dev', 'etc', 'home', 'lib', 'media', 'mnt', 'o
 export const SITE_PACKAGES = '/usr/local/lib/python3.11/site-packages'
 
 function skeleton(def: BaseDef): Record<string, string> {
-  const files: Record<string, string> = { '/etc/os-release': OS_RELEASE[def.os], '/bin/sh': '', '/usr/bin/env': '' }
+  const files: Record<string, string> = { '/etc/os-release': OS_RELEASE[def.os], [PASSWD_PATH]: basePasswd(def.os), '/bin/sh': '', '/usr/bin/env': '' }
   for (const d of TOP_DIRS) files[`/${d}/`] = ''
   files['/usr/local/bin/'] = ''
   if (def.os !== 'alpine') files['/bin/bash'] = ''

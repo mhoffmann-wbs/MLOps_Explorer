@@ -5,6 +5,7 @@ import { isInside, ancestors } from '../util/path'
 import { removePath, writeFile, mkdirp } from '../shell/fs'
 import type { DockerEngine, Image, ImageConfig, Layer, Machine } from '../types'
 import { refString, parseRef, sha64 } from './format'
+import { resolveUser } from './users'
 
 type M = Machine | Draft<Machine>
 
@@ -58,33 +59,13 @@ export interface MachineIdent {
 }
 
 /** The filesystem and Python environment of an image, as a machine a command can run on. */
-/** The accounts in the simulated base images' /etc/passwd (Debian): name → [uid, home]. `useradd` is not simulated. */
-const PASSWD: Record<string, [number, string]> = { root: [0, '/root'], daemon: [1, '/usr/sbin'], bin: [2, '/bin'], sys: [3, '/dev'], nobody: [65534, '/nonexistent'] }
-
-/**
- * Resolves `USER` / `-u` (`name`, `uid`, `name:group`) against /etc/passwd. A numeric uid without an entry is allowed
- * (as in Docker) and has no name; an unknown name is `null`.
- */
-export function resolveUser(spec: string | undefined): { name: string; home: string } | null {
-  const user = (spec ?? 'root').split(':')[0]
-  if (user in PASSWD) return { name: user, home: PASSWD[user][1] }
-  if (/^\d+$/.test(user)) {
-    const known = Object.entries(PASSWD).find(([, [uid]]) => String(uid) === user)
-    return known ? { name: known[0], home: known[1][1] } : { name: user, home: '/' }
-  }
-  return null
-}
-
-export const unknownUser = (spec: string) => `unable to find user ${spec.split(':')[0]}: no matching entries in passwd file`
-
 export function imageMachine(layers: readonly Layer[], config: ImageConfig, ident: MachineIdent): Machine {
-  const account = resolveUser(config.user) ?? { name: config.user!, home: '/' }
   const blank: Machine = {
     id: ident.id,
     label: ident.label,
-    user: account.name,
+    user: 'root',
     host: ident.host,
-    home: account.home,
+    home: '/root',
     cwd: config.workdir,
     oldCwd: config.workdir,
     files: {},
@@ -92,11 +73,16 @@ export function imageMachine(layers: readonly Layer[], config: ImageConfig, iden
     repos: {},
     globalConfig: {},
     isContainer: true,
-    env: { ...config.env, HOME: account.home, HOSTNAME: ident.host },
+    env: { ...config.env, HOME: '/root', HOSTNAME: ident.host },
   }
   return produce(blank, (m) => {
     for (const layer of layers) applyLayer(m, layer)
     mkdirp(m, config.workdir)
+    // USER is looked up in the image's own /etc/passwd (an unknown name is refused before a container is created).
+    const account = resolveUser(config.user, m.files) ?? { name: config.user!, home: '/' }
+    m.user = account.name
+    m.home = account.home
+    m.env = { ...m.env, HOME: account.home }
     m.python = { envs: { base: { kind: 'base', packages: packagesFromFiles(m.files) } }, active: 'base' }
   })
 }
