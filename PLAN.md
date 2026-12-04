@@ -4,7 +4,7 @@ Goal: a fully simulated, highly visual playground where students learn git, GitH
 
 ## Status
 
-M1–M4 are done: scaffold, git engine, workspace UI, and the GitHub simulation with Chapters 1 and 2 playable. Next: M5 (pytest, ruff, python/pip tool simulators).
+M1–M5 are done: scaffold, git engine, workspace UI, GitHub simulation, and the Python tools (interpreter, pytest, ruff, pip/conda/venv, pre-commit) with Chapters 1–3 playable. Next: M6 (GitHub Actions).
 
 ## Product decisions
 
@@ -78,11 +78,16 @@ Files and the intended teaching hooks:
 
 ## Tool simulation (how results are derived)
 
-- **ruff** works on the real text: F401 unused import, F841 unused local variable, E501 line too long, T201 `print`, I001 unsorted imports, plus syntax errors. It respects `pyproject.toml` `select` and `# noqa: XXXX`. `--fix` applies only safe fixes (F401, I001) and says how many errors remain. `ruff rule F841` prints an explanation. `ruff format --check / --diff / format` uses a small canonical formatter (quotes, spacing around operators and commas, blank lines, trailing whitespace). Its output must be idempotent: format twice = no diff.
-- **pytest**: discovers `tests/test_*.py` and `def test_*` (+ parametrised cases, fixtures, `skip`/`xfail` markers) from the text. Each known test has a **behaviour check** evaluated against the current function source: the function is normalised (whitespace, comments, quote style) and matched against the catalogue of known-good / known-buggy variants. Functions that match neither are reported honestly: the test shows as **"⚠ not simulated: your edit changed `to_celsius` in a way this simulator can't evaluate"**, not as a fake pass. New student-written tests are recognised only if they follow a few supported shapes (assert on a call to a known function with literal args); others get the same notice. Supports `-v`, `-k`, `-x`, `--cov=src [--cov-report=term-missing]` (coverage computed from which known functions the collected tests call).
-- **python**: running `src/clean.py` / `src/forecast.py` prints scripted, deterministic output derived from the current variant (wrong numbers when the bug is present, `ModuleNotFoundError` when dependencies aren't installed, traceback on syntax error).
-- **pip / conda**: `pip install -r requirements.txt` resolves names against a small fake index (`panda` → "No matching distribution found"); environments are just a flag on the machine.
-- **shell**: `ls`, `cd`, `pwd`, `cat`, `mkdir`, `touch`, `rm`, `echo … > file`, `clear`, `code <file>` (opens editor), `ssh-keygen`, `ssh -T git@github.com`, `history`.
+Decided in M5 (replacing the earlier "match edits against known variants" idea): a small **Python interpreter** (`src/sim/python/`) runs the actual code.
+
+- **Interpreter**: tokenizer, parser and evaluator for a broad subset: functions (defaults, `*args`, `**kwargs`, closures, lambdas), arithmetic with Python's int/float rules and banker's rounding, strings (methods, f-strings with format specs, `%`), lists, tuples, dicts, sets, comprehensions, slicing, `if`/`for`/`while`/`try`/`with pytest.raises`, `assert`, imports of project modules, `math` and `statistics`, Python's exception classes and messages. Not supported, and reported as such: classes, generators, file I/O, `input()`.
+- **Libraries it can't run** (pandas, numpy, argparse, …) are *opaque*: importing works if the package is installed (otherwise a real `ModuleNotFoundError`), but using them raises "not simulated". pytest reports such tests as **not simulated**, never as passed or failed. So the project keeps its testable logic in pure functions (`to_celsius`, `is_plausible`, `moving_average`), and the tests target those.
+- **pytest** collects `test_*.py` / `*_test.py`, expands `parametrize`, resolves fixtures (module and `conftest.py`), honours `skip`/`skipif`/`xfail`, and prints pytest-style output with assertion introspection (`assert 324.0 == 100 ± 1.0e-04`, `+  where 324.0 = to_celsius(212, 'F')`). Supports `-v`, `-q`, `-k` (with and/or/not), `-x`, and `--cov=… [--cov-report=term-missing]` with real line coverage (pytest-cov must be installed). Output is 64 columns wide (the workspace terminal's width).
+- **ruff check** runs real rules on the AST: F401, F541, F821, F841, E401, E501, E711, E712, E722, E741, I001 (isort-style sections and order), T201, and syntax errors; ruff's default selection (`E4`, `E7`, `E9`, `F`) unless `pyproject.toml` selects more; `--select/--ignore/--fix/--unsafe-fixes`; `# noqa[: codes]`; `ruff rule CODE` / `--all`.
+- **ruff format** is a black-style, token-based formatter (quotes, spacing, blank lines, comment spacing, splitting long bracketed lines, magic trailing commas). It is idempotent, and the project's own files are already formatted; tests guard both.
+- **python** runs files and `-c` snippets in the interpreter with real tracebacks. The project CLIs (`src/clean.py`, `src/forecast.py`) import the module for real, then emulate the pandas/argparse parts natively while calling the student's interpreted `to_celsius` / `moving_average`, so a bug shows up in the cleaned CSV and the forecast.
+- **pip / conda / venv**: per-machine environments (`base`, conda envs, venvs by path), a fake package index with dependencies (`panda` → "No matching distribution found", nothing installed), `pip list/freeze/uninstall`. `pytest`, `ruff`, `pre-commit` exist only once installed in the active environment; the prompt shows `(.venv)`.
+- **pre-commit**: `.pre-commit-config.yaml` with `ruff` / `ruff-format` hooks, `pre-commit install|run`; `git commit` runs the hooks on staged Python files and aborts on failure.
 
 ## Curriculum reference (replaces the course notebooks)
 
@@ -305,6 +310,7 @@ Each mission: story intro, start `World`, goals (predicates over `World` / event
 ### M5: Tools (`src/sim/tools/`)
 - python/pip/conda simulators, ruff (lint + format), pytest (discovery, behaviour checks, markers, coverage) as described in "Tool simulation"; pre-commit hook.
 - Ch. 3 missions with tests.
+- Done; see "Tool simulation" above for what was built (a Python interpreter instead of variant matching).
 
 ### M6: GitHub Actions
 - `ci.yml` parser (with `yaml` error locations), trigger/paths matching, `needs` DAG, runner step executors reusing M5 tools, secrets masking, deterministic logs/durations.

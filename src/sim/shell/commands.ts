@@ -5,6 +5,11 @@ import { basename, dirname, isInside, join } from '../util/path'
 import { dotGitFiles, findDotGit, listDotGit } from './dotgit'
 import { abs, isDir, isFile, listDir, mkdirp, removePath, writeFile } from './fs'
 import { ssh, sshKeygen } from '../github/transport'
+import { conda, deactivate, isInstalled, pip, source } from '../tools/env'
+import { precommit } from '../tools/precommit'
+import { pytest } from '../tools/pytest'
+import { python } from '../tools/python'
+import { ruff } from '../tools/ruff'
 
 type Handler = (ctx: Ctx, args: string[]) => void
 
@@ -204,14 +209,15 @@ function openEditor(ctx: Ctx, args: string[]) {
 }
 
 const LATER: Record<string, string> = {
-  python: 'Python tooling',
-  python3: 'Python tooling',
-  pip: 'Python tooling',
-  pip3: 'Python tooling',
-  conda: 'Python tooling',
-  pytest: 'the Quality chapter',
-  ruff: 'the Quality chapter',
   docker: 'the Docker chapter',
+}
+
+/** Tools that exist only once installed into the active Python environment. */
+function installed(pkg: string, handler: Handler): Handler {
+  return (ctx, args) => {
+    if (!isInstalled(ctx.machine, pkg)) throw new Fail(`command not found: ${pkg}`, 127)
+    handler(ctx, args)
+  }
 }
 
 export const SHELL: Record<string, Handler> = {
@@ -233,6 +239,17 @@ export const SHELL: Record<string, Handler> = {
   open: openEditor,
   ssh,
   'ssh-keygen': sshKeygen,
+  python,
+  python3: python,
+  pip,
+  pip3: pip,
+  conda,
+  source,
+  '.': source,
+  deactivate,
+  pytest: installed('pytest', pytest),
+  ruff: installed('ruff', ruff),
+  'pre-commit': installed('pre-commit', precommit),
 }
 
 export function notFound(name: string): Fail {

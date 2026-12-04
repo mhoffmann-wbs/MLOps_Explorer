@@ -6,6 +6,7 @@ import { SHELL, notFound } from './shell/commands'
 import { findDotGit } from './shell/dotgit'
 import { abs, isDir, mkdirp, writeFile } from './shell/fs'
 import { SyntaxError, tokenize, type Segment } from './shell/tokenize'
+import { envPrefix } from './tools/env'
 import type { CommandResult, Machine, OutputLine, SimEvent, World } from './types'
 import { dirname, join } from './util/path'
 import { CLOCK_STEP, START_CLOCK } from './util/time'
@@ -57,7 +58,7 @@ export function createWorld(machines: Machine[]): World {
 /** The prompt shown before commands, e.g. `you@laptop weather-cleaner %`. */
 export function prompt(m: Machine): string {
   const dir = m.cwd === m.home ? '~' : m.cwd.slice(m.cwd.lastIndexOf('/') + 1) || '/'
-  return `${m.user}@${m.host} ${dir} %`
+  return `${envPrefix(m)}${m.user}@${m.host} ${dir} %`
 }
 
 function runSegment(world: World, machineId: string, seg: Segment): CommandResult {

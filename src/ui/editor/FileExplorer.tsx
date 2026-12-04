@@ -53,7 +53,9 @@ export function FileExplorer({ machine, root, openPath, open, create }: Props) {
     if (repo) for (const r of treeRows(machine, repo)) map.set(`${repo.root}/${r.path}`, r.work)
     return map
   }, [machine, root])
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  // Folders the user toggled. Dot-folders (.venv, …) start collapsed, everything else expanded.
+  const [toggled, setToggled] = useState<Set<string>>(new Set())
+  const isCollapsed = (n: Node) => (n.name.startsWith('.') ? !toggled.has(n.path) : toggled.has(n.path))
   const [naming, setNaming] = useState(false)
   const [newName, setNewName] = useState('')
 
@@ -65,17 +67,17 @@ export function FileExplorer({ machine, root, openPath, open, create }: Props) {
           style={{ paddingLeft: 8 + depth * 14 }}
           onClick={() => {
             if (!n.dir) return open(n.path)
-            const next = new Set(collapsed)
+            const next = new Set(toggled)
             if (next.has(n.path)) next.delete(n.path)
             else next.add(n.path)
-            setCollapsed(next)
+            setToggled(next)
           }}
         >
-          {n.dir ? (collapsed.has(n.path) ? '▸ ' : '▾ ') : ''}
+          {n.dir ? (isCollapsed(n) ? '▸ ' : '▾ ') : ''}
           {n.name}
           {n.dir ? '/' : ''}
         </button>
-        {n.dir && !collapsed.has(n.path) && <ul>{render(n.children, depth + 1)}</ul>}
+        {n.dir && !isCollapsed(n) && <ul>{render(n.children, depth + 1)}</ul>}
       </li>
     ))
 
@@ -98,7 +100,13 @@ export function FileExplorer({ machine, root, openPath, open, create }: Props) {
             setNewName('')
           }}
         >
-          <input autoFocus placeholder="src/new_file.py" value={newName} onChange={(e) => setNewName(e.target.value)} onBlur={() => setNaming(false)} />
+          <input
+            autoFocus
+            placeholder="src/new_file.py"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onBlur={() => setNaming(false)}
+          />
         </form>
       )}
       <ul className="fx-tree">{render(tree, 0)}</ul>

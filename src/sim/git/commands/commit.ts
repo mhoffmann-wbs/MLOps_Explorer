@@ -3,6 +3,7 @@ import { emit, Fail, fatal, type Ctx } from '../../context'
 import { parse, printCommitSummary } from '../common'
 import { sameTree } from '../merge'
 import { author, createCommit, headCommit, headHash, headTree, moveHead, requireRepo, subject, worktree } from '../repo'
+import { preCommitGate } from '../../tools/precommit'
 import { continueOp } from './sequencer'
 import { renderStatus } from './stage'
 
@@ -67,6 +68,12 @@ export function commitCmd(ctx: Ctx, args: string[]) {
   const merging = repo.op?.kind === 'merge' ? repo.op : null
   if (!a.flags.amend && !merging && !a.flags['allow-empty'] && sameTree(repo.index, headTree(repo))) {
     renderStatus(ctx, m, repo)
+    ctx.exitCode = 1
+    return
+  }
+
+  // pre-commit hooks may refuse the commit (and may already have reformatted files, so this is not a Fail).
+  if (!preCommitGate(ctx, repo)) {
     ctx.exitCode = 1
     return
   }

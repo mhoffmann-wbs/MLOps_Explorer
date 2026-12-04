@@ -122,7 +122,7 @@ describe('shell', () => {
     expect(s.ok('cat clean.py')).toContain('def load_readings(path):')
     s.ok('cd ..')
     expect(s.fails('cd nowhere')).toBe('cd: no such file or directory: nowhere')
-    expect(s.fails('python src/clean.py')).toContain('not available yet')
+    expect(s.fails('python src/clean.py')).toContain("ModuleNotFoundError: No module named 'pandas'")
     expect(s.fails('lss')).toBe('command not found: lss')
   })
 

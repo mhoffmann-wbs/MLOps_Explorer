@@ -154,6 +154,32 @@ export const MISSION_TEXT: Record<string, MissionText> = {
     ],
     success: 'Merged, requested changes, closed with care, and synced. That is what good maintainers do.',
   },
+  'quality-1-first-tests': {
+    intro: [
+      'Robin "tidied up" `to_celsius` last night and pushed it straight to main. Did it still work? Nobody knows, because nothing checks it automatically. Tests change that.',
+      'The project already has a first test file, `tests/test_clean.py`. Set up a Python environment, run the tests, fix what they find, then write better tests: many inputs at once, shared test data, and a look at how much of the code your tests actually run.',
+    ],
+    hints: [
+      'Keep each project\'s packages separate: `python -m venv .venv`, then `source .venv/bin/activate` (your prompt shows `(.venv)`), then `pip install -r requirements.txt`. (conda works too: `conda create -n weather python=3.11 -y` and `conda activate weather`.)',
+      'Run `pytest`. The `F` and the FAILURES section show the expected and the actual value, plus where the wrong value came from. Fix `src/clean.py` in the editor and run `pytest` again.',
+      'One test, many inputs: decorate a test with `@pytest.mark.parametrize("value, unit, expected", [(32, "F", 0), (212, "F", 100)])` and give the function those three parameters. `pytest -v` lists every case.',
+      'A fixture is a function decorated with `@pytest.fixture` that returns test data; a test receives it by using its name as a parameter. Then `pytest --cov=src --cov-report=term-missing`, and finally `git add src tests` and commit.',
+    ],
+    success: 'Red, green, and better tests: from now on, a broken conversion can\'t sneak back in unnoticed.',
+  },
+  'quality-2-lint-format': {
+    intro: [
+      'Before Kai merges anything, the code has to look professional: no unused imports, no forgotten debug output, one consistent style. Checking that by eye is tedious; ruff does it in milliseconds.',
+      'ruff is two tools in one. The linter (`ruff check`) finds problems; the formatter (`ruff format`) rewrites the layout. Your environment is ready and ruff is installed.',
+    ],
+    hints: [
+      'Run `ruff check .`. Learn what a rule means with `ruff rule F841`. `ruff check . --fix` applies the fixes that are safe; the unused variable is your call: delete it in the editor.',
+      'Create `pyproject.toml` with a `[tool.ruff.lint]` section and `select = ["E", "F", "I", "T20"]`. Now `ruff check .` also finds `print` calls (T201) and unsorted imports (I001, fixable with `--fix`).',
+      'The print in `clean.py` is leftover debugging: delete it. The one in `forecast.py` is the program\'s actual output: keep it and silence just that rule on that line with `# noqa: T201`.',
+      'Formatting: `ruff format . --check` tells you which files would change, `ruff format . --diff` shows how, `ruff format .` applies it. Run `pytest` to be sure nothing broke, then commit.',
+    ],
+    success: 'Clean, consistent and checked. Bonus: a pre-commit hook (`.pre-commit-config.yaml` with ruff, then `pre-commit install`) runs these checks before every commit.',
+  },
 }
 
 export const SANDBOX_TEXT = {

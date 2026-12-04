@@ -3,7 +3,7 @@ import { MISSIONS } from '.'
 import { applyStep, goalStatus } from './runner'
 
 const EXPECTED_FAILURE =
-  /CONFLICT|successfully authenticated|\[rejected\]|Need to specify how to reconcile|protected branch hook declined|\.ssh: No such file or directory|Permission denied \(publickey\)/
+  /CONFLICT|successfully authenticated|\[rejected\]|Need to specify how to reconcile|protected branch hook declined|\.ssh: No such file or directory|Permission denied \(publickey\)|\d+ failed|Found \d+ errors?|would be reformatted/
 
 describe.each(MISSIONS.map((m) => [m.title, m] as const))('mission: %s', (_, mission) => {
   it('starts with every goal still open (no free ticks)', () => {

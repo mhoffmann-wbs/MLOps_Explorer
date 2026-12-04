@@ -105,6 +105,22 @@ export interface Machine {
   /** Repositories on this machine, keyed by their root path. */
   repos: Record<string, Repo>
   globalConfig: Record<string, string>
+  /** Python environments; absent means a fresh system Python with nothing installed. */
+  python?: PythonState
+}
+
+export interface PyEnv {
+  kind: 'base' | 'conda' | 'venv'
+  /** Installed packages: name → version. */
+  packages: Record<string, string>
+  /** Folder of a venv (absolute). */
+  path?: string
+}
+
+export interface PythonState {
+  /** 'base', a conda env name, or a venv's absolute path. */
+  envs: Record<string, PyEnv>
+  active: string
 }
 
 // ---- GitHub ----

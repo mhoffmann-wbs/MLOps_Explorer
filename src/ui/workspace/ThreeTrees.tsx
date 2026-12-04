@@ -35,8 +35,11 @@ export function ThreeTrees({ machine, repo, type, open }: Props) {
   if (!repo) {
     return (
       <div className="trees-empty muted">
-        Git tracks a project in three places: your <b>working directory</b>, the <b>staging area</b> and the <b>repository</b>. Create a
-        repository first: <button className="cmd-chip" onClick={() => type('git init')}>git init</button>
+        Git tracks a project in three places: your <b>working directory</b>, the <b>staging area</b> and the <b>repository</b>. Create a repository
+        first:{' '}
+        <button className="cmd-chip" onClick={() => type('git init')}>
+          git init
+        </button>
       </div>
     )
   }
@@ -58,7 +61,12 @@ export function ThreeTrees({ machine, repo, type, open }: Props) {
             .filter((r) => r.inWork || r.work === 'deleted')
             .map((r) => (
               <li key={r.key} className={`tree-file work-${r.work}`}>
-                <button className="file-link" title={r.path} onClick={() => r.inWork && open(`${repo.root}/${r.path}`)} disabled={!r.inWork}>
+                <button
+                  className="file-link"
+                  title={r.path}
+                  onClick={() => r.inWork && !r.path.endsWith('/') && open(`${repo.root}/${r.path}`)}
+                  disabled={!r.inWork || r.path.endsWith('/')}
+                >
                   {r.path}
                 </button>
                 {WORK_LABEL[r.work][0] && (
@@ -80,7 +88,11 @@ export function ThreeTrees({ machine, repo, type, open }: Props) {
         <button className="arrow fwd" disabled={!hasWorkChanges} onClick={() => type('git add .')} title="git add .: stage everything">
           <span aria-hidden>→</span>add
         </button>
-        <button className="arrow back" onClick={() => type('git restore <file>', [12, 18])} title="git restore <file>: discard working-directory changes">
+        <button
+          className="arrow back"
+          onClick={() => type('git restore <file>', [12, 18])}
+          title="git restore <file>: discard working-directory changes"
+        >
           <span aria-hidden>←</span>restore
         </button>
       </div>
