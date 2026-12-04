@@ -1,0 +1,64 @@
+.overview {
+  max-width: 980px;
+  margin: 0 auto;
+  width: 100%;
+}
+.overview .intro {
+  font-size: 15px;
+  margin: 4px 0 16px;
+}
+.chapters {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+.chapter {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 4px solid var(--chapter-color);
+}
+.chapter h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.chapter p {
+  margin: 0 0 10px;
+}
+.chapter-num {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  color: #fff;
+  background: var(--chapter-color);
+}
+.chapter.cat-local { --chapter-color: var(--cat-local); }
+.chapter.cat-github { --chapter-color: var(--cat-github); }
+.chapter.cat-ci { --chapter-color: var(--cat-ci); }
+.chapter.cat-docker { --chapter-color: var(--cat-docker); }
+.chapter.cat-registry { --chapter-color: var(--cat-registry); }
+.missions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.placeholder {
+  max-width: 640px;
+  margin: 40px auto;
+  padding: 24px;
+  text-align: center;
+}
+.placeholder h2 {
+  margin: 0 0 8px;
+}
