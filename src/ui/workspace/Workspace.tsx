@@ -5,6 +5,8 @@ import { isDir } from '../../sim/shell/fs'
 import { relative } from '../../sim/util/path'
 import { FileExplorer } from '../editor/FileExplorer'
 import { CommitGraph } from '../graph/CommitGraph'
+import { DockerView } from '../docker/DockerView'
+import { RegistryView, type HubPage } from '../registry/RegistryView'
 import { GitHubView } from '../github/GitHubView'
 import { pageFromLink, type GhPage } from '../github/nav'
 import { MissionPanel } from './MissionPanel'
@@ -38,7 +40,7 @@ function useStoredFlag(key: string, initial: boolean): [boolean, (b: boolean) =>
   return [value, set]
 }
 
-export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: string; initialView?: 'laptop' | 'github' | 'actions' }) {
+export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: string; initialView?: 'laptop' | 'github' | 'actions' | 'docker' }) {
   const ws = useWorkspace(missionId)
   const { world, machineId, session } = ws
   const machine = world.machines[machineId]
@@ -52,12 +54,13 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
   }
   const setOpenPath = (path: string | null) => setChosen({ path, at: session.cursor })
   const [showButtons, setShowButtons] = useStoredFlag('mlops-explorer:buttons', true)
-  const [view, setView] = useState<'laptop' | 'github'>(initialView === 'actions' ? 'github' : initialView)
+  const [view, setView] = useState<'laptop' | 'github' | 'docker' | 'registry'>(initialView === 'actions' ? 'github' : initialView)
   const [ghPage, setGhPage] = useState<GhPage>(() => {
     // The top-level Actions tab opens the Actions tab of the student's own repository (or the GitHub home if there is none yet).
     const mine = initialView === 'actions' ? Object.values(world.github.repos).find((r) => r.owner === ws.actor) : undefined
     return mine ? { kind: 'repo', repo: `${mine.owner}/${mine.name}`, tab: 'actions' } : { kind: 'home' }
   })
+  const [hubPage, setHubPage] = useState<HubPage>({ kind: 'home' })
   const toasts = ws.snap.events.flatMap((e) => (e.type === 'notice' ? [e.notice] : []))
   const showOnGitHub = (page: GhPage) => {
     setGhPage(page)
@@ -110,7 +113,7 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
         switchMachine={ws.setMachine}
       />
 
-      <div className={`ws-main view-${view}`}>
+      <div className={`ws-main view-${view === 'docker' || view === 'registry' ? 'github' : view}`}>
         <div className="ws-bar">
           <div className="segmented" role="tablist">
             <button role="tab" aria-selected={view === 'laptop'} className={view === 'laptop' ? 'active' : ''} onClick={() => setView('laptop')}>
@@ -118,6 +121,12 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
             </button>
             <button role="tab" aria-selected={view === 'github'} className={view === 'github' ? 'active' : ''} onClick={() => setView('github')}>
               🌐 GitHub
+            </button>
+            <button role="tab" aria-selected={view === 'docker'} className={view === 'docker' ? 'active' : ''} onClick={() => setView('docker')}>
+              🐳 Docker
+            </button>
+            <button role="tab" aria-selected={view === 'registry'} className={view === 'registry' ? 'active' : ''} onClick={() => setView('registry')}>
+              📦 Registry
             </button>
           </div>
           {toasts.length > 0 && (
@@ -142,6 +151,18 @@ export function Workspace({ missionId, initialView = 'laptop' }: { missionId?: s
               setPage={setGhPage}
               type={type}
             />
+          </section>
+        )}
+
+        {view === 'docker' && (
+          <section className="card ws-github">
+            <DockerView world={world} machineId={machineId} type={type} />
+          </section>
+        )}
+
+        {view === 'registry' && (
+          <section className="card ws-github">
+            <RegistryView world={world} actor={ws.actor} act={ws.hub} type={type} page={hubPage} setPage={setHubPage} />
           </section>
         )}
 

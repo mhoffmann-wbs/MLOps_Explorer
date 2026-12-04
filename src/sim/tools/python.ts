@@ -100,6 +100,7 @@ export function python(ctx: Ctx, args: string[]) {
 }
 
 const pythonPath = (m: Machine | Draft<Machine>) => {
+  if (m.isContainer) return '/usr/local/bin/python'
   const st = m.python
   const env = st?.envs[st.active]
   return env?.kind === 'venv' ? `${env.path}/bin/python` : st && st.active !== 'base' ? `${m.home}/miniconda3/envs/${st.active}/bin/python` : '/usr/bin/python'

@@ -69,6 +69,7 @@ function mutableState(m: Draft<Machine>): PythonState {
 
 /** Where an env's packages live, for pip's "Requirement already satisfied: x in …" lines. */
 function sitePackages(m: Machine | Draft<Machine>): string {
+  if (m.isContainer) return '/usr/local/lib/python3.11/site-packages'
   const st = pythonState(m)
   const env = st.envs[st.active]
   if (env?.kind === 'venv') return `${env.path}/lib/python3.11/site-packages`
@@ -96,7 +97,23 @@ export function parseRequirements(text: string, file: string): Requirement[] {
   return out
 }
 
-function install(ctx: Ctx, reqs: Requirement[], tool: 'pip' | 'conda') {
+/** Inside a container, an install leaves files behind: `<name>/` and `<name>-<version>.dist-info/METADATA`. Layers and COPY --from carry packages by those files. */
+function writePackageFiles(m: Draft<Machine>, site: string, name: string, version: string) {
+  const dir = name.replace(/-/g, '_')
+  writeFile(m, `${site}/${dir}/__init__.py`, '')
+  writeFile(m, `${site}/${dir}-${version}.dist-info/METADATA`, `Metadata-Version: 2.1\nName: ${name}\nVersion: ${version}\n`)
+}
+
+const ROOT_WARNING =
+  "WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning."
+
+interface InstallOptions {
+  /** Where a container's package files go (`--user`, `--prefix`); defaults to the system site-packages. */
+  site?: string
+  quietRoot?: boolean
+}
+
+function install(ctx: Ctx, reqs: Requirement[], tool: 'pip' | 'conda', options: InstallOptions = {}) {
   const m = ctx.machine
   const st = mutableState(m)
   const env = st.envs[st.active]
@@ -164,8 +181,12 @@ function install(ctx: Ctx, reqs: Requirement[], tool: 'pip' | 'conda') {
       print(ctx, `Installing collected packages: ${fresh.join(', ')}`)
       print(ctx, `Successfully installed ${fresh.map((n) => `${n}-${INDEX[n].version}`).join(' ')}`, 'ok')
     }
+    if (m.isContainer && !options.quietRoot) print(ctx, ROOT_WARNING, 'hint')
   }
-  for (const n of fresh) env.packages[n] = INDEX[n].version
+  for (const n of fresh) {
+    env.packages[n] = INDEX[n].version
+    if (m.isContainer) writePackageFiles(m, options.site ?? sitePackages(m), n, INDEX[n].version)
+  }
 }
 
 export function pip(ctx: Ctx, args: string[]) {
@@ -175,15 +196,21 @@ export function pip(ctx: Ctx, args: string[]) {
   switch (sub) {
     case 'install': {
       const reqs: Requirement[] = []
+      const options: InstallOptions = {}
       for (let i = 0; i < rest.length; i++) {
         const a = rest[i]
-        if (a === '-r' || a === '--requirement') {
+        if (a === '--user') options.site = `${m.home}/.local/lib/python3.11/site-packages`
+        else if (a.startsWith('--prefix')) {
+          const dir = a.includes('=') ? a.slice(a.indexOf('=') + 1) : rest[++i]
+          if (dir) options.site = `${abs(m, dir)}/lib/python3.11/site-packages`
+        } else if (a.startsWith('--root-user-action')) options.quietRoot = true
+        else if (a === '-r' || a === '--requirement') {
           const file = rest[++i]
           if (!file) throw new Fail('ERROR: -r option requires 1 argument', 2)
           const path = abs(m, file)
           if (!isFile(m, path)) throw new Fail(`ERROR: Could not open requirements file: [Errno 2] No such file or directory: '${file}'`, 1)
           reqs.push(...parseRequirements(m.files[path], file))
-        } else if (a === '--upgrade' || a === '-U' || a === '--no-cache-dir' || a === '-q' || a === '--quiet' || a === '--user') continue
+        } else if (a === '--upgrade' || a === '-U' || a === '--no-cache-dir' || a === '-q' || a === '--quiet' || a === '--disable-pip-version-check' || a === '--no-warn-script-location') continue
         else if (a.startsWith('-')) throw new Fail(`ERROR: option ${a} is not supported in this simulation`, 2)
         else {
           const m2 = /^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?(.*)$/.exec(a)
@@ -196,7 +223,7 @@ export function pip(ctx: Ctx, args: string[]) {
         print(ctx, `Requirement already satisfied: pip in ${sitePackages(m)} (${INDEX.pip.version})`)
         return
       }
-      install(ctx, reqs.filter((r) => normalisePkg(r.name) !== 'pip'), 'pip')
+      install(ctx, reqs.filter((r) => normalisePkg(r.name) !== 'pip'), 'pip', options)
       return
     }
     case 'uninstall': {

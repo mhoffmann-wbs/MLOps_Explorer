@@ -113,6 +113,10 @@ export interface Machine {
   docker?: DockerEngine
   /** Set while `docker run -it … sh` / `docker exec -it` is attached: commands go into that container until `exit`. */
   attached?: string
+  /** True for the machine inside a container (root user, its own filesystem): a smaller command set, no git or docker. */
+  isContainer?: boolean
+  /** With `attached`: the shell is the container's main process (`docker run -it … sh`), so `exit` also stops the container. */
+  attachedMain?: boolean
 }
 
 export interface PyEnv {
@@ -324,6 +328,8 @@ export interface Mount {
   source: string
   /** Absolute path in the container. */
   target: string
+  /** `:ro` mounts are never written back. */
+  readOnly?: boolean
 }
 
 export interface Container {
@@ -338,6 +344,8 @@ export interface Container {
   status: 'created' | 'running' | 'exited'
   exitCode: number
   created: number
+  /** When the main process last started (`Up 2 minutes`); set while running. */
+  started?: number
   finished?: number
   logs: OutputLine[]
   mounts: Mount[]
@@ -369,6 +377,8 @@ export interface DockerEngine {
   cache: Record<string, Layer>
   /** Registry logins: registry host (`docker.io`) → username. */
   auths: Record<string, string>
+  /** Registry host → the access token value used to log in (absent when a password was used), so push can check its scope. */
+  authTokens?: Record<string, string>
   /** The most recent `docker build` (also failed ones), for the Dockerfile ↔ layers view. */
   lastBuild?: BuildRecord
 }

@@ -60,11 +60,11 @@ export default function App() {
       <main className="page">
         {route.id === 'overview' ? (
           <Overview />
-        ) : route.id === 'workspace' || route.id === 'github' || route.id === 'actions' ? (
+        ) : route.id === 'workspace' || route.id === 'github' || route.id === 'actions' || route.id === 'docker' ? (
           // GitHub lives inside the workspace, next to the terminal; the tab opens that view.
-          <Workspace key={route.id} missionId={route.param} initialView={route.id === 'github' ? 'github' : route.id === 'actions' ? 'actions' : 'laptop'} />
+          <Workspace key={route.id} missionId={route.param} initialView={route.id === 'workspace' ? 'laptop' : route.id} />
         ) : (
-          <Placeholder route={route.id as Exclude<typeof route.id, 'overview' | 'workspace' | 'github' | 'actions'>} />
+          <Placeholder route={route.id as Exclude<typeof route.id, 'overview' | 'workspace' | 'github' | 'actions' | 'docker'>} />
         )}
       </main>
     </div>

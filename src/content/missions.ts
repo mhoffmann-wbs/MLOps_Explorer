@@ -219,6 +219,82 @@ export const MISSION_TEXT: Record<string, MissionText> = {
     ],
     success: 'No change reaches main without passing tests and lint. You built the gate the whole CI/CD pipeline will rely on.',
   },
+  'docker-1-first-image': {
+    intro: [
+      '"It works on my machine" is not good enough: the club wants to run the cleaner on a server with a different Python and no pandas installed. Docker solves this by packaging everything (the OS, Python, the dependencies and your code) into one **image**. A running instance of an image is a **container**.',
+      'The recipe for an image is a `Dockerfile`: one instruction per line, and each instruction becomes a **layer**. Write it, build the image, and run it.',
+    ],
+    hints: [
+      'Create `Dockerfile` (no extension) in the project folder. Start from an official Python image: `FROM python:3.11-slim`, then `WORKDIR /app`.',
+      'Copy the requirements and install them: `COPY requirements.txt .` and `RUN pip install --no-cache-dir -r requirements.txt`. Then `COPY src/ src/` and `COPY data/ data/`, and the default command: `CMD ["python", "src/clean.py"]`.',
+      '`docker build -t weather-cleaner .` (the dot is the build context: the folder Docker may copy files from). "Cannot connect to the Docker daemon"? Docker Desktop is not running: start it with `open -a Docker`.',
+      '`docker images` lists your image. `docker run weather-cleaner` starts a container that runs the CMD. `docker ps -a` shows it afterwards, exited with code 0.',
+    ],
+    success: 'You built and ran your first image. Anyone with Docker can now run the cleaner exactly like you do.',
+  },
+  'docker-2-layer-cache': {
+    intro: [
+      'Docker caches every layer. When you rebuild, it reuses layers until it reaches the first instruction whose input changed, and rebuilds everything from there on.',
+      'That makes the order of your Dockerfile matter a lot: installing pandas takes much longer than copying a few Python files. Watch the layer stack in the 🐳 Docker view while you experiment.',
+    ],
+    hints: [
+      'Rebuild without changing anything: `docker build -t weather-cleaner .`. Every step says CACHED and the build takes no time.',
+      'Change some code in `src/clean.py` (a comment is enough) and rebuild: only `COPY src/ src/` and the layers after it are rebuilt. The slow `pip install` stays cached.',
+      'Now add a package to `requirements.txt` (e.g. `requests`) and rebuild: the install layer has to run again. That is expected: the dependencies really changed.',
+      'Finally try the "lazy" order: replace the two COPY lines with a single `COPY . .` *before* the `RUN pip install`. Change code and rebuild twice: every code change now reinstalls everything. Put the good order back.',
+    ],
+    success: 'Rarely changing things first, often changing things last: that rule keeps builds fast.',
+  },
+  'docker-3-data-in-out': {
+    intro: [
+      'Containers are disposable: anything a container writes lives only inside it. When the cleaner writes `data/clean_readings.csv` inside the container, your laptop never sees the file.',
+      'A **volume** (here a bind mount) connects a folder on your laptop with a folder in the container. You will also override the default command, clean up after yourself, and look around inside a container with an interactive shell.',
+    ],
+    hints: [
+      'Run `docker run weather-cleaner`, then `ls data` on your laptop: no `clean_readings.csv`. It was written inside the container.',
+      'Mount your data folder: `docker run -v "$(pwd)/data:/app/data" weather-cleaner`. Now `ls data` shows the output. To run something else, append a command: `docker run -v "$(pwd)/data:/app/data" weather-cleaner python src/forecast.py --station ST01`.',
+      '`docker ps -a` lists every container you created. Remove them with `docker rm <id or name>`, or let Docker do it: `docker run --rm …`. `docker rmi` refuses to delete an image that a container still uses.',
+      'Look inside: `docker run -it --rm weather-cleaner /bin/sh`. Try `pwd`, `ls`, `ls src`, then `exit`. Finally tidy up with `docker system prune`.',
+    ],
+    success: 'Volumes for data in and out, command overrides, cleaning up and a look inside: you can use containers in daily work now.',
+  },
+  'docker-4-slim-composed': {
+    intro: [
+      'Two things to improve before the image goes public. First, `COPY . .` sends everything to Docker, including the `.env` file with the API key and the local `.venv`. A `.dockerignore` file keeps them out.',
+      'Second, size: big images are slow to push and pull. A multi-stage build installs dependencies in one stage and copies only the result into a slim final image. And with `docker compose` you describe how to run it in a file instead of a long command line.',
+    ],
+    hints: [
+      'Create `.dockerignore` with lines like `.env`, `.venv/`, `.git/`, `__pycache__/`, `.pytest_cache/`. Rebuild and compare the "transferring context" size. Check with `docker run --rm weather-cleaner ls -a` that `.env` is not in the image.',
+      'Multi-stage: `FROM python:3.11 AS builder` installs the requirements into a folder (`pip install --prefix=/install -r requirements.txt`); the final stage starts `FROM python:3.11-slim` and copies them with `COPY --from=builder /install /usr/local`. Build it as `weather-cleaner:slim` and compare sizes with `docker images`.',
+      'Create `docker-compose.yml` with a service `cleaner` that has `build: .` and `volumes: ["./data:/app/data"]`. `docker compose up` builds and runs it; `docker compose ps` and `docker compose down` manage it.',
+    ],
+    success: 'Smaller, safer and documented in a file: the image is ready to be published.',
+  },
+  'cicd-1-secrets': {
+    intro: [
+      'The pipeline will push your image to the registry, so GitHub Actions needs to log in there. Never write a password into a workflow file: everyone who can read the repository could read it, forever, in the git history.',
+      'Instead, create an **access token** on the registry (it can be revoked at any time and has limited rights) and store it as an encrypted **secret** on GitHub. Workflows read it as `${{ secrets.NAME }}`, and logs show it as `***`.',
+    ],
+    hints: [
+      'Open 📦 Registry → account settings → Personal access tokens → create one called `github-actions-token` with Read & Write scope. Copy the value right away: it is shown only once.',
+      'On 🌐 GitHub: your repository → Settings → Secrets and variables → Actions. Add `DOCKERHUB_USERNAME` (your registry username) and `DOCKERHUB_TOKEN` (the token).',
+      'Try the login locally first: `docker login -u ada -p <token>`, then tag and push by hand: `docker tag weather-cleaner ada/weather-cleaner:0.1` and `docker push ada/weather-cleaner:0.1`.',
+    ],
+    success: 'The token lives in exactly two places: the registry (where it can be revoked) and GitHub\'s encrypted secrets. Nowhere in your code.',
+  },
+  'cicd-2-full-pipeline': {
+    intro: [
+      'Everything comes together: on every push to `main`, lint and tests run in parallel; only if both pass does a third job build the Docker image and push it to the registry. Broken or badly formatted code can never become a published image.',
+      'The `needs:` key is the gate. You will add the `build-and-push` job on a branch, go through a pull request with checks, merge, and watch `main` publish `weather-cleaner:latest`.',
+    ],
+    hints: [
+      'On a branch (`git switch -c ci/build-and-push`), add a job `build-and-push` with `needs: [test, lint-and-format]` to `ci.yml`. Its steps: `actions/checkout@v4`, `docker/login-action@v3` with `username`/`password` from the two secrets, and `docker/build-push-action@v5` with `context: .`, `push: true` and `tags: ${{ secrets.DOCKERHUB_USERNAME }}/weather-cleaner:latest`.',
+      'Should a pull request push images? Usually not: add `if: github.event_name == \'push\'` to the job so it only publishes from main. In the PR the job shows as skipped.',
+      'Push the branch, open a pull request, wait for the checks, merge. The merge is a push to `main`: the run shows three jobs, the third starting only after the other two.',
+      'Open 📦 Registry: `ada/weather-cleaner` has a fresh `latest` tag. Anyone can now `docker pull ada/weather-cleaner` and run the cleaner.',
+    ],
+    success: 'Commit → checks → gate → image → registry, all automatic. That is a complete CI/CD pipeline.',
+  },
 }
 
 export const SANDBOX_TEXT = {

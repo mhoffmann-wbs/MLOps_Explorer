@@ -1,32 +1,18 @@
-// Docker: the public API the rest of the engine and the UI use.
-// STUB: signatures agreed between engine and UI; the implementation replaces the bodies.
-import type { Container, DockerEngine, Image, Machine, World } from '../types'
+// Docker: the public API the rest of the engine and the UI use. The implementation lives in sibling files:
+// `build.ts` (Dockerfile → image), `containers.ts` / `attach.ts` (running and attached shells), `compose.ts`,
+// `registry.ts` (login, push, pull), `cli.ts` (the `docker` command) and `api.ts` (helpers for CI actions).
+import type { Container, Machine, World } from '../types'
 
-/** The machine's engine, or a fresh stopped one when Docker is not set up there. */
-export function engineOf(m: Machine): DockerEngine {
-  return m.docker ?? { running: false, images: {}, containers: [], volumes: {}, cache: {}, auths: {} }
-}
-
-/** `docker images` rows: one per tag (untagged images show `<none>`), newest first. */
-export function imageRows(m: Machine): { repository: string; tag: string; image: Image }[] {
-  void m
-  return []
-}
-
-/** Human size as Docker prints it: `155MB`, `1.02GB`, `4.21kB`. */
-export function formatSize(bytes: number): string {
-  void bytes
-  return ''
-}
-
-/** The short id Docker shows (12 hex). */
-export const shortId = (id: string) => id.replace(/^sha256:/, '').slice(0, 12)
-
-/** Which image a reference (`weather-cleaner`, `weather-cleaner:1.0`, an id prefix) resolves to on this machine. */
-export function resolveImage(m: Machine, ref: string): Image | undefined {
-  void m, ref
-  return undefined
-}
+export { engineOf, ensureEngine, freshEngine, imageRows, resolveImage } from './images'
+export { formatSize, shortId } from './format'
+export { docker } from './cli'
+export { compose } from './compose'
+export { openApp } from './daemon'
+export { attachedPrompt, execAttached } from './attach'
+export { containerMissing } from './shellrules'
+export { buildImage, type BuildOptions, type BuildResult } from './build'
+export { runBuild, runLogin, runPush, startEngine, type DockerOutcome } from './api'
+export { pullImage, pushImage, login } from './registry'
 
 export const containerById = (m: Machine, id: string): Container | undefined => m.docker?.containers.find((c) => c.id === id)
 

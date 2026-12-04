@@ -6,6 +6,7 @@ import { dotGitFiles, findDotGit, listDotGit } from './dotgit'
 import { abs, isDir, isFile, listDir, mkdirp, removePath, writeFile } from './fs'
 import { ssh, sshKeygen } from '../github/transport'
 import { conda, deactivate, isInstalled, pip, source } from '../tools/env'
+import { docker, compose, openApp } from '../docker'
 import { precommit } from '../tools/precommit'
 import { pytest } from '../tools/pytest'
 import { python } from '../tools/python'
@@ -208,9 +209,7 @@ function openEditor(ctx: Ctx, args: string[]) {
   print(ctx, `(opened ${target} in the editor)`, 'muted')
 }
 
-const LATER: Record<string, string> = {
-  docker: 'the Docker chapter',
-}
+const LATER: Record<string, string> = {}
 
 /** Tools that exist only once installed into the active Python environment. */
 function installed(pkg: string, handler: Handler): Handler {
@@ -236,7 +235,11 @@ export const SHELL: Record<string, Handler> = {
   nano: openEditor,
   vim: openEditor,
   vi: openEditor,
-  open: openEditor,
+  // `open -a Docker` starts Docker Desktop; `open file` opens the editor. Wrapped so the Docker modules (which import the
+  // world) are only touched when called.
+  open: (ctx, args) => (args[0] === '-a' ? openApp(ctx, args.slice(1)) : openEditor(ctx, args)),
+  docker: (ctx, args) => docker(ctx, args),
+  'docker-compose': (ctx, args) => compose(ctx, args),
   ssh,
   'ssh-keygen': sshKeygen,
   python,

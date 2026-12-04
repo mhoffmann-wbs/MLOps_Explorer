@@ -1,6 +1,7 @@
 // The engine's entry points: build a world, run a command line on a machine, edit files from the editor.
 import { produce } from 'immer'
 import { Fail, type Ctx } from './context'
+import { attachedPrompt, containerMissing, execAttached } from './docker'
 import { git } from './git'
 import { SHELL, notFound } from './shell/commands'
 import { findDotGit } from './shell/dotgit'
@@ -57,6 +58,8 @@ export function createWorld(machines: Machine[]): World {
 
 /** The prompt shown before commands, e.g. `you@laptop weather-cleaner %`. */
 export function prompt(m: Machine): string {
+  const inside = attachedPrompt(m)
+  if (inside) return inside
   const dir = m.cwd === m.home ? '~' : m.cwd.slice(m.cwd.lastIndexOf('/') + 1) || '/'
   return `${envPrefix(m)}${m.user}@${m.host} ${dir} %`
 }
@@ -70,6 +73,9 @@ function runSegment(world: World, machineId: string, seg: Segment): CommandResul
       const machine = draft.machines[machineId]
       const ctx: Ctx = { world: draft, machine, out, events, exitCode: 0 }
       const [name, ...args] = seg.argv
+      // Inside a container only its own tools exist: no git, no docker.
+      const missing = machine.isContainer ? containerMissing(machine, name) : null
+      if (missing) throw new Fail(missing, 127)
       if (name === 'git') git(ctx, args)
       else if (name in SHELL) SHELL[name](ctx, args)
       else throw notFound(name)
@@ -103,6 +109,7 @@ function runSegment(world: World, machineId: string, seg: Segment): CommandResul
 export function exec(world: World, machineId: string, line: string): CommandResult {
   const machine = world.machines[machineId]
   if (!machine) throw new Error(`unknown machine ${machineId}`)
+  if (machine.attached) return execAttached(world, machineId, line)
   let segments: Segment[]
   try {
     segments = tokenize(line, { HOME: machine.home, PWD: machine.cwd, USER: machine.user, vars: machine.env })
