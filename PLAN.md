@@ -19,7 +19,8 @@ M1–M8 are done: scaffold, git engine, workspace UI, GitHub simulation, the Pyt
 | Git depth | Course scope (below) **plus** `fetch`, `rebase`, `cherry-pick`, tags, detached HEAD. No bisect, interactive rebase or submodules. |
 | Storyline project | **New fictional project**: a weather sensor data cleaner + forecaster (see "The project"). Not the course's sentiment-analysis project. |
 | pytest / ruff | **Simulated local runs + the same checks as CI steps**. Breaking code locally visibly breaks CI. |
-| Landing | **Big end-to-end flow chart** (see "Overview map"). Clicking a node opens its explanation and its missions/sandbox. |
+| Landing | **Home page** (what the app is, continue where you left off, the four sections, the chapters with progress). The big end-to-end flow chart is its own **Map** page (see "Overview map"); clicking a node opens its explanation and its missions/sandbox. |
+| Navigation | Five sections: **Home · Map · Learn · Missions · Cheat sheet**. GitHub, Actions and Docker are views *inside* the workspace (Missions), not top-level tabs; old `#/overview`, `#/github`, `#/actions`, `#/docker` links redirect. **Learn** (`#/learn/<chapter>`, content in `src/content/learn.ts`) has one long-form chapter per course chapter, expanding the map inspectors into a full explanation, with links to its missions, map nodes, commands and quizzes. |
 | Teammates | **Scripted bots + role switch**. Bots push, open PRs and leave reviews in reaction to the student. In PR missions the student can also switch hats (contributor ↔ maintainer). |
 | Docker depth | **Deeper**: course scope + `.dockerignore`, multi-stage builds, image size, `docker compose`. |
 | Persistence / deploy | Mission progress and sandbox state in `localStorage` (with reset); static deploy to GitHub Pages via a GitHub Actions workflow, like the RAG Explorer. |
@@ -53,6 +54,7 @@ Each node opens an inspector with **How it works** (from `src/content/`) and **T
 - **Actions view**: run list (trigger, commit, branch, status), job graph with `needs` edges (parallel jobs side by side), expandable step logs with timing, a re-run button. Skipped jobs are shown greyed out with the reason.
 - **Docker view**: Dockerfile ↔ layer stack (each layer: instruction, size, CACHED or rebuilt), images list, containers (status, exit code, logs), volume mappings drawn as host ↔ container links, registry page (repositories, tags, push time).
 - **Mission panel**: story text, goals checklist (auto-ticked), hints (progressive), "show solution" (replays the reference sequence step by step), reset.
+- **Learn**: one chapter per course chapter with a table of contents, code examples and "watch out" callouts, ending in *Practise it* (missions, map nodes, key commands) and *Check yourself* (the chapter's quizzes). Presenter mode: ◀ ▶ step through the sections and on to the next chapter.
 - **Cheat sheet**: every supported command with flags, a one-line explanation and a mini before/after animation.
 
 ## The project (fictional storyline)

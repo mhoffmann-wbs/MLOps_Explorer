@@ -51,11 +51,10 @@ type Panel = 'graph' | 'trees' | 'terminal' | 'files' | 'main'
 
 interface Props {
   missionId?: string
-  initialView?: 'laptop' | 'github' | 'actions' | 'docker'
   present?: boolean
 }
 
-export function Workspace({ missionId, initialView = 'laptop', present = false }: Props) {
+export function Workspace({ missionId, present = false }: Props) {
   const ws = useWorkspace(missionId)
   const { world, machineId, session } = ws
   const machine = world.machines[machineId]
@@ -69,16 +68,12 @@ export function Workspace({ missionId, initialView = 'laptop', present = false }
   }
   const setOpenPath = (path: string | null) => setChosen({ path, at: session.cursor })
   const [showButtons, setShowButtons] = useStoredFlag('mlops-explorer:buttons', true)
-  const [view, setView] = useState<View>(initialView === 'actions' ? 'github' : initialView)
+  const [view, setView] = useState<View>('laptop')
   // Presenter mode can blow one panel up to (almost) full screen.
   const [focus, setFocus] = useState<Panel | null>(null)
   const panels = usePanelLayout()
   const [dragging, setDragging] = useState<Slot | null>(null)
-  const [ghPage, setGhPage] = useState<GhPage>(() => {
-    // The top-level Actions tab opens the Actions tab of the student's own repository (or the GitHub home if there is none yet).
-    const mine = initialView === 'actions' ? Object.values(world.github.repos).find((r) => r.owner === ws.actor) : undefined
-    return mine ? { kind: 'repo', repo: `${mine.owner}/${mine.name}`, tab: 'actions' } : { kind: 'home' }
-  })
+  const [ghPage, setGhPage] = useState<GhPage>({ kind: 'home' })
   const [hubPage, setHubPage] = useState<HubPage>({ kind: 'home' })
   const toasts = ws.snap.events.flatMap((e) => (e.type === 'notice' ? [e.notice] : []))
   const showOnGitHub = (page: GhPage) => {

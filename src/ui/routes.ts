@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 
 // Hash routing (#/workspace/git-1-hello), so deep links work on GitHub Pages without server rewrites.
 export const ROUTES = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'workspace', label: 'Workspace' },
-  { id: 'github', label: 'GitHub' },
-  { id: 'actions', label: 'Actions' },
-  { id: 'docker', label: 'Docker' },
+  { id: 'home', label: 'Home' },
+  { id: 'map', label: 'Map' },
+  { id: 'learn', label: 'Learn' },
+  { id: 'workspace', label: 'Missions' },
   { id: 'cheatsheet', label: 'Cheat sheet' },
 ] as const
+
+/** Earlier sections, so old bookmarks still land somewhere sensible (GitHub, Actions and Docker were views inside the workspace). */
+const ALIASES: Record<string, (typeof ROUTES)[number]['id']> = { overview: 'map', github: 'workspace', actions: 'workspace', docker: 'workspace' }
 
 export type RouteId = (typeof ROUTES)[number]['id']
 
@@ -20,7 +22,7 @@ export interface Route {
 
 export function parseRoute(hash: string): Route {
   const [first, second] = hash.replace(/^#\/?/, '').split('/')
-  const id = ROUTES.find((r) => r.id === first)?.id ?? 'overview'
+  const id = ROUTES.find((r) => r.id === first)?.id ?? ALIASES[first] ?? 'home'
   return second ? { id, param: decodeURIComponent(second) } : { id }
 }
 

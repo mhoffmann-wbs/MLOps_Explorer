@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Overview } from './ui/pages/Overview'
-import { ROUTES, useRoute } from './ui/routes'
+import { Home } from './ui/pages/Home'
+import { Learn } from './ui/pages/Learn'
+import { MapPage } from './ui/pages/MapPage'
+import { href, ROUTES, useRoute } from './ui/routes'
 import './App.css'
 
-// The landing page loads without the simulation; the workspace (the whole engine) and the cheat sheet load on demand.
+// Home, the map and Learn load without the simulation; the workspace (the whole engine) and the cheat sheet load on demand.
 const Workspace = lazy(() => import('./ui/workspace/Workspace').then((m) => ({ default: m.Workspace })))
 const CheatSheet = lazy(() => import('./ui/cheatsheet/CheatSheet').then((m) => ({ default: m.CheatSheet })))
 
@@ -23,7 +25,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">
+        <a className="brand" href={href('home')}>
           <span className="logo" aria-hidden>
             ⑂
           </span>
@@ -31,7 +33,7 @@ export default function App() {
             <h1>MLOps Explorer</h1>
             <p className="muted">Git, GitHub, CI/CD and Docker, simulated so you can try everything</p>
           </div>
-        </div>
+        </a>
         <ul className="legend">
           {LEGEND.map(([cat, label]) => (
             <li key={cat}>
@@ -70,13 +72,16 @@ export default function App() {
 
       <main className="page">
         <Suspense fallback={<p className="muted page-loading">Loading…</p>}>
-          {route.id === 'overview' ? (
-            <Overview present={presenter.on} />
+          {route.id === 'home' ? (
+            <Home />
+          ) : route.id === 'map' ? (
+            <MapPage key={route.param} present={presenter.on} focus={route.param} />
+          ) : route.id === 'learn' ? (
+            <Learn key={route.param} chapterId={route.param} present={presenter.on} />
           ) : route.id === 'cheatsheet' ? (
             <CheatSheet docId={route.param} />
           ) : (
-            // GitHub, Actions and Docker live inside the workspace, next to the terminal; their tabs open that view.
-            <Workspace key={route.id} missionId={route.param} initialView={route.id === 'workspace' ? 'laptop' : route.id} present={presenter.on} />
+            <Workspace missionId={route.param} present={presenter.on} />
           )}
         </Suspense>
       </main>
